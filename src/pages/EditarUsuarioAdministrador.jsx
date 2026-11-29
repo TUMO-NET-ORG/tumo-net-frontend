@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
 import Input from '../components/Input.jsx';
-import AuthLayout from '../components/AuthLayout.jsx';
+import AdminLayout from '../components/AdminLayout.jsx';
 import { useAuth } from '../context/useAuth';
 import {
   cambiarEstadoUsuarioAdministracion,
@@ -316,23 +316,27 @@ function EditarUsuarioAdministrador() {
   }
 
   if (cargando) {
-    return <p className="administracion__estado">Cargando usuario…</p>;
+    return (
+      <AdminLayout formulario amplio>
+        <p className="administracion__estado">Cargando usuario…</p>
+      </AdminLayout>
+    );
   }
 
   if (!form) {
     return (
-      <AuthLayout>
+      <AdminLayout formulario>
         <h1 className="auth__titulo">No disponible</h1>
         {error && <p className="auth__error">{error}</p>}
         <Link to="/administracion/usuarios" className="auth__boton">
           Volver al listado
         </Link>
-      </AuthLayout>
+      </AdminLayout>
     );
   }
 
   return (
-    <AuthLayout amplio>
+    <AdminLayout formulario amplio>
       <header className="auth__encabezado">
         <h1 className="auth__titulo">Editar usuario</h1>
         <p className="auth__subtitulo">
@@ -554,7 +558,7 @@ function EditarUsuarioAdministrador() {
           </section>
         </div>
       )}
-    </AuthLayout>
+    </AdminLayout>
   );
 }
 

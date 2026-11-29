@@ -5,6 +5,7 @@ import {
   RutaGestionGrupos,
   RutaProtegida,
   RutaPublica,
+  RutaSoloAdministradores,
 } from './components/RutaProtegida.jsx';
 import Login from './pages/Login.jsx';
 import OlvideContrasena from './pages/OlvideContrasena.jsx';
@@ -18,6 +19,8 @@ import ConfirmarCambioEmail from './pages/ConfirmarCambioEmail.jsx';
 import CambiarContrasena from './pages/CambiarContrasena.jsx';
 import AdministrarGrupos from './pages/AdministrarGrupos.jsx';
 import GestionarGrupo from './pages/GestionarGrupo.jsx';
+import AdministrarPalabras from './pages/AdministrarPalabras.jsx';
+import GestionarPalabra from './pages/GestionarPalabra.jsx';
 
 function App() {
   return (
@@ -43,6 +46,12 @@ function App() {
               <Route path="/administracion/grupos" element={<AdministrarGrupos />} />
               <Route path="/administracion/grupos/nuevo" element={<GestionarGrupo />} />
               <Route path="/administracion/grupos/:id/editar" element={<GestionarGrupo />} />
+            </Route>
+
+            <Route element={<RutaSoloAdministradores />}>
+              <Route path="/administracion/palabras" element={<AdministrarPalabras />} />
+              <Route path="/administracion/palabras/nueva" element={<GestionarPalabra />} />
+              <Route path="/administracion/palabras/:id/editar" element={<GestionarPalabra />} />
             </Route>
 
             <Route element={<RutaAdministrador />}>

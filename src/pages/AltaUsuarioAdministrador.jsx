@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
-import AuthLayout from '../components/AuthLayout.jsx';
+import AdminLayout from '../components/AdminLayout.jsx';
 import Input from '../components/Input.jsx';
 import { crearUsuarioAdministrador } from '../services/usuariosService.js';
 import { MENSAJE_CEDULA, cedulaValida } from '../services/cedula.js';
@@ -121,7 +121,7 @@ function AltaUsuarioAdministrador() {
 
   if (creado) {
     return (
-      <AuthLayout amplio>
+      <AdminLayout formulario amplio>
         <header className="auth__encabezado">
           <h1 className="auth__titulo">Usuario creado</h1>
           <p className="auth__subtitulo">
@@ -139,13 +139,13 @@ function AltaUsuarioAdministrador() {
         >
           Crear otro usuario
         </button>
-        <Link to="/inicio" className="auth__volver">Volver al inicio</Link>
-      </AuthLayout>
+        <Link to="/administracion/usuarios" className="auth__volver">Volver a usuarios</Link>
+      </AdminLayout>
     );
   }
 
   return (
-    <AuthLayout amplio>
+    <AdminLayout formulario amplio>
       <header className="auth__encabezado">
         <h1 className="auth__titulo">Alta de usuario</h1>
         <p className="auth__subtitulo">
@@ -209,8 +209,8 @@ function AltaUsuarioAdministrador() {
         </button>
       </form>
 
-      <Link to="/inicio" className="auth__volver">Volver al inicio</Link>
-    </AuthLayout>
+      <Link to="/administracion/usuarios" className="auth__volver">Volver a usuarios</Link>
+    </AdminLayout>
   );
 }
 

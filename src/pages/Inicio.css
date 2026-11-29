@@ -798,6 +798,18 @@
   font-size: 0.9rem;
 }
 
+/* CU04 (RF43): aviso de palabras inapropiadas en el texto */
+.publicacion__advertencia {
+  margin: 8px 0 0;
+  padding: 10px 12px;
+  border: 1px solid var(--color-error);
+  border-left-width: 4px;
+  border-radius: var(--radio);
+  background: color-mix(in srgb, var(--color-error) 8%, var(--color-fondo));
+  color: var(--color-texto);
+  line-height: 1.4;
+}
+
 .publicacion__error {
   margin: 8px 0 0;
   color: var(--color-error);

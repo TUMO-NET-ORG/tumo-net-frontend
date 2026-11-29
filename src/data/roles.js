@@ -25,6 +25,11 @@ export function esTrabajador(rol) {
   return ROLES_TRABAJADORES.includes(rol);
 }
 
+// Administrador o superadmin: por ejemplo, gestionan las palabras inapropiadas (CU04).
+export function esAdministrador(rol) {
+  return ROLES_ADMINISTRADORES.includes(rol);
+}
+
 // true si `rol` está al mismo nivel o por debajo de `tope`.
 export function rolIgualOInferior(rol, tope) {
   const posicionRol = CODIGOS.indexOf(rol);

@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
-import AuthLayout from '../components/AuthLayout.jsx';
+import AdminLayout from '../components/AdminLayout.jsx';
 import { useAuth } from '../context/useAuth';
 import {
   crearGrupo,
@@ -137,10 +137,16 @@ function GestionarGrupo() {
     }
   }
 
-  if (cargando) return <p className="grupos__estado">Cargando grupo…</p>;
+  if (cargando) {
+    return (
+      <AdminLayout formulario amplio>
+        <p className="grupos__estado">Cargando grupo…</p>
+      </AdminLayout>
+    );
+  }
 
   return (
-    <AuthLayout amplio>
+    <AdminLayout formulario amplio>
       <header className="auth__encabezado">
         <h1 className="auth__titulo">{editar ? 'Editar grupo' : 'Crear grupo'}</h1>
         <p className="auth__subtitulo">Definí el nombre, responsables e integrantes.</p>
@@ -247,7 +253,7 @@ function GestionarGrupo() {
           </section>
         </div>
       )}
-    </AuthLayout>
+    </AdminLayout>
   );
 }
 
