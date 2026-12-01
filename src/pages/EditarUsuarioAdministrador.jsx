@@ -13,11 +13,14 @@ import {
 import { MENSAJE_CEDULA, cedulaValida } from '../services/cedula.js';
 import { mensajeDelServidor } from '../services/password.js';
 import {
+  ROLES_ADMINISTRADORES,
   nombreRol,
   puedeEditarDatos,
   rolIgualOInferior,
   rolesAsignables,
 } from '../data/roles';
+import SelectorTurnos from '../components/SelectorTurnos.jsx';
+import { useTurnos } from '../hooks/useTurnos';
 import './AdministrarUsuarios.css';
 
 const ACCIONES_ESTADO = [
@@ -73,6 +76,11 @@ function EditarUsuarioAdministrador() {
   const [passwordTemporal, setPasswordTemporal] = useState('');
   const [restableciendoPassword, setRestableciendoPassword] = useState(false);
   const [passwordCopiada, setPasswordCopiada] = useState(false);
+  // CU18: turnos del usuario (ids). Se comparan aparte del resto del formulario.
+  const { turnos: turnosDisponibles } = useTurnos();
+  const [turnosUsuario, setTurnosUsuario] = useState([]);
+  const [turnosOriginales, setTurnosOriginales] = useState([]);
+  const [turnosSeleccionados, setTurnosSeleccionados] = useState([]);
 
   // Permisos según la jerarquía de roles (el backend los vuelve a controlar):
   //  - rol y estado: usuarios con rol igual o inferior, nunca uno mismo;
@@ -86,6 +94,8 @@ function EditarUsuarioAdministrador() {
   const puedeCambiarRol = puedeGestionar && !esUnoMismo;
   const puedeCambiarEstado = puedeGestionar && !esUnoMismo;
   const puedeGestionarCuenta = puedeEditarLosDatos && !esUnoMismo;
+  // Turnos: solo administrador o superadmin los cambian (también los de un alumno).
+  const puedeCambiarTurnos = puedeGestionar && ROLES_ADMINISTRADORES.includes(rolActor);
   // Opciones del select de rol, con los nombres del catálogo del backend.
   // Si no se puede cambiar, solo se muestra el rol actual.
   const opcionesRol = puedeCambiarRol
@@ -118,6 +128,10 @@ function EditarUsuarioAdministrador() {
           setOriginal(valores);
           setForm(valores);
           setEstadoActual(usuario.estado || '');
+          const turnosIds = (usuario.turnos || []).map((turno) => turno.id);
+          setTurnosUsuario(usuario.turnos || []);
+          setTurnosOriginales(turnosIds);
+          setTurnosSeleccionados(turnosIds);
         }
       } catch (err) {
         if (!cancelado) {
@@ -144,6 +158,11 @@ function EditarUsuarioAdministrador() {
     const { name, value } = event.target;
     if (name === 'fechaNacimiento' && value && value > fechaActualLocal()) {
       return;
+    }
+    // Un alumno tiene un solo turno: al pasar a alumno se queda con el primero
+    // (el administrador puede elegir otro antes de guardar).
+    if (name === 'rol' && value === 'alumno') {
+      setTurnosSeleccionados((actuales) => actuales.slice(0, 1));
     }
     setForm((actual) => ({ ...actual, [name]: value }));
   }
@@ -269,6 +288,15 @@ function EditarUsuarioAdministrador() {
       }
     });
 
+    const mismosTurnos = [...turnosSeleccionados].sort().join(',') === [...turnosOriginales].sort().join(',');
+    if (puedeCambiarTurnos && (!mismosTurnos || cambios.rol === 'alumno')) {
+      if (form.rol === 'alumno' && turnosSeleccionados.length !== 1) {
+        setError('Un alumno tiene que tener exactamente un turno');
+        return;
+      }
+      if (!mismosTurnos) cambios.turnos = turnosSeleccionados;
+    }
+
     if (Object.keys(cambios).length === 0) {
       setError('No hiciste cambios');
       return;
@@ -294,6 +322,13 @@ function EditarUsuarioAdministrador() {
           mensaje: 'No se puede cambiar a ese rol: es responsable de estos grupos. Asigná otro responsable primero.',
           grupos: err.response.data.grupos || [],
         });
+      } else if (err.response.data?.error === 'UNICO_RESPONSABLE_DE_GRUPOS') {
+        // CU18: al sacarle un turno saldría del grupo de ese turno, del que es el único responsable.
+        setBloqueoGrupos({
+          seccion: 'datos',
+          mensaje: 'No se le puede sacar ese turno: es el único responsable de estos grupos. Asigná otro responsable primero.',
+          grupos: err.response.data.grupos || [],
+        });
       } else if (err.response.status === 409) {
         setError(
           err.response.data?.error === 'EMAIL_DUPLICADO'
@@ -307,6 +342,8 @@ function EditarUsuarioAdministrador() {
         setError('No podés cambiar tu propio rol');
       } else if (err.response.data?.error === 'ULTIMO_SUPERADMIN') {
         setError('Es el único superadmin activo: no se le puede quitar el rol');
+      } else if (['TURNO_REQUERIDO', 'UN_SOLO_TURNO', 'TURNOS_INEXISTENTES'].includes(err.response.data?.error)) {
+        setError(err.response.data.mensaje);
       } else {
         setError('No se pudo editar el usuario');
       }
@@ -387,6 +424,27 @@ function EditarUsuarioAdministrador() {
           </select>
         </div>
 
+        <div className="auth__campo">
+          <label htmlFor="turnos" className="auth__label">
+            {form.rol === 'alumno' ? 'Turno' : 'Turnos'}
+          </label>
+          {puedeCambiarTurnos ? (
+            <SelectorTurnos
+              turnos={turnosDisponibles}
+              valor={turnosSeleccionados}
+              onChange={setTurnosSeleccionados}
+              multiple={form.rol !== 'alumno'}
+            />
+          ) : (
+            <p id="turnos" className="auth__ayuda">
+              {turnosUsuario.length === 0
+                ? 'Sin turno asignado'
+                : turnosUsuario.map((turno) => `${turno.referencia} – ${turno.nombre}`).join(' · ')}
+              {' '}(solo un administrador puede cambiarlo)
+            </p>
+          )}
+        </div>
+
         <Input label="Foto" id="fotoUrl" name="fotoUrl" type="url"
           value={form.fotoUrl} onChange={handleChange} maxLength={500}
           disabled={!puedeEditarLosDatos} />
@@ -397,7 +455,7 @@ function EditarUsuarioAdministrador() {
         {error && <p className="auth__error">{error}</p>}
         {bloqueoGrupos?.seccion === 'datos' && <AvisoGrupos bloqueo={bloqueoGrupos} />}
 
-        {(puedeEditarLosDatos || puedeCambiarRol) && (
+        {(puedeEditarLosDatos || puedeCambiarRol || puedeCambiarTurnos) && (
           <button type="submit" className="auth__boton" disabled={guardando}>
             {guardando ? 'Guardando...' : 'Guardar cambios'}
           </button>

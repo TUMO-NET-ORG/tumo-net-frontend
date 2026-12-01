@@ -68,7 +68,29 @@
 .grupos__cancelar { background: var(--color-superficie); color: var(--color-texto); }
 .grupos__aceptar { background: var(--color-primario); color: #fff; }
 
+.grupos__filtros .grupos__filtro-tipo { flex: 0 1 200px; }
+.grupos__filtros select { min-height: 44px; padding: 10px 12px; border: 1px solid var(--color-borde); border-radius: 10px; background: var(--color-superficie); font: inherit; }
+
 @media (max-width: 700px) {
   .grupos__encabezado, .grupos__filtros { align-items: stretch; flex-direction: column; }
   .grupos__selecciones { grid-template-columns: 1fr; }
+  .grupos__filtros .grupos__filtro-tipo { flex: none; }
 }
+
+/* CU18: grupos de tipo turno. */
+.grupos__tipo {
+  display: inline-block;
+  margin-left: 8px;
+  padding: 2px 8px;
+  border-radius: 999px;
+  background: var(--color-superficie);
+  color: var(--color-primario);
+  font-size: .75rem;
+  font-weight: 700;
+  vertical-align: middle;
+}
+.grupos__nota { margin: 0 0 8px; color: var(--color-texto-suave); font-size: .9rem; }
+
+/* Detalle del grupo. */
+.grupos__email { display: block; color: var(--color-texto-suave); font-size: .85rem; }
+.grupos__responsable { color: var(--color-primario); font-weight: 700; }

@@ -8,6 +8,7 @@ function AdministrarGrupos() {
   const [buscar, setBuscar] = useState('');
   const [buscarAplicada, setBuscarAplicada] = useState('');
   const [pagina, setPagina] = useState(1);
+  const [tipo, setTipo] = useState(''); // CU18: '' (todos), 'turno' o 'personalizado'
   const [grupos, setGrupos] = useState([]);
   const [paginacion, setPaginacion] = useState({ pagina: 1, totalPaginas: 0, total: 0 });
   const [cargando, setCargando] = useState(true);
@@ -40,6 +41,7 @@ function AdministrarGrupos() {
           pagina,
           limite: 20,
           ...(buscarAplicada ? { buscar: buscarAplicada } : {}),
+          ...(tipo ? { tipo } : {}),
         });
         if (!cancelado) {
           setGrupos(datos.grupos);
@@ -57,7 +59,7 @@ function AdministrarGrupos() {
     }
     cargar();
     return () => { cancelado = true; };
-  }, [pagina, buscarAplicada]);
+  }, [pagina, buscarAplicada, tipo]);
 
   // Enter aplica la búsqueda en el momento, sin esperar
   function buscarGrupos(event) {
@@ -132,6 +134,20 @@ function AdministrarGrupos() {
             placeholder="Nombre del grupo"
           />
         </label>
+        <label className="grupos__filtro-tipo">
+          Tipo
+          <select
+            value={tipo}
+            onChange={(event) => {
+              setPagina(1);
+              setTipo(event.target.value);
+            }}
+          >
+            <option value="">Todos</option>
+            <option value="turno">Turno</option>
+            <option value="personalizado">Personalizado</option>
+          </select>
+        </label>
       </form>
 
       {error && <p className="grupos__error" role="alert">{error}</p>}
@@ -158,7 +174,10 @@ function AdministrarGrupos() {
                         onClick={() => alternarDetalle(grupo.id)}
                         aria-expanded={grupoExpandido === grupo.id}
                       >
-                        <strong>{grupo.nombre}</strong>
+                        <strong>
+                          {grupo.nombre}
+                          {grupo.tipo === 'turno' && <span className="grupos__tipo">Turno</span>}
+                        </strong>
                         <small>{grupoExpandido === grupo.id ? 'Ocultar integrantes' : 'Ver integrantes'}</small>
                       </button>
                     </td>
@@ -169,18 +188,28 @@ function AdministrarGrupos() {
                         <button
                           type="button"
                           className="grupos__editar"
+                          onClick={() => navigate(`/administracion/grupos/${grupo.id}`)}
+                        >
+                          Ver detalle
+                        </button>
+                        <button
+                          type="button"
+                          className="grupos__editar"
                           onClick={() => navigate(`/administracion/grupos/${grupo.id}/editar`)}
                         >
                           Editar
                         </button>
-                        <button
-                          type="button"
-                          className="grupos__eliminar"
-                          disabled={borrando === grupo.id}
-                          onClick={() => setGrupoAEliminar(grupo)}
-                        >
-                          {borrando === grupo.id ? 'Eliminando…' : 'Eliminar'}
-                        </button>
+                        {/* CU18: los grupos de turno no se pueden eliminar */}
+                        {grupo.tipo !== 'turno' && (
+                          <button
+                            type="button"
+                            className="grupos__eliminar"
+                            disabled={borrando === grupo.id}
+                            onClick={() => setGrupoAEliminar(grupo)}
+                          >
+                            {borrando === grupo.id ? 'Eliminando…' : 'Eliminar'}
+                          </button>
+                        )}
                       </div>
                     </td>
                     </tr>

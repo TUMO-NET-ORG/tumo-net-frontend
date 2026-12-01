@@ -6,6 +6,8 @@ import PasswordInput from '../components/PasswordInput.jsx';
 import { registrar, reenviarCodigo, verificarCodigo } from '../services/usuariosService.js';
 import {MENSAJE_CEDULA, cedulaValida} from '../services/cedula.js';
 import { LARGO_MINIMO_PASSWORD, MENSAJE_PASSWORD, mensajeDelServidor, passwordValida } from '../services/password';
+import SelectorTurnos from '../components/SelectorTurnos.jsx';
+import { useTurnos } from '../hooks/useTurnos';
 
 const VERSION_TERMINOS = '1.0';
 
@@ -26,8 +28,10 @@ function Registro() {
     confirmacion: '',
     fechaNacimiento: '',
     urlPortfolio: '',
+    turnos: [], // CU18: el alumno elige exactamente un turno
     aceptaTerminos: false,
   });
+  const { turnos, error: errorTurnos } = useTurnos();
   const [codigo, setCodigo] = useState('');
   const [error, setError] = useState('');
   const [aviso, setAviso] = useState('');
@@ -58,6 +62,10 @@ function Registro() {
       setError('Las contraseñas no coinciden');
       return;
     }
+    if (form.turnos.length !== 1) {
+      setError('Elegí un turno');
+      return;
+    }
     if (!form.aceptaTerminos) {
       setError('Es necesario aceptar los términos y condiciones');
       return;
@@ -74,6 +82,7 @@ function Registro() {
         password: form.password,
         fechaNacimiento: form.fechaNacimiento || null,
         urlPortfolio: form.urlPortfolio || null,
+        turnoId: form.turnos[0],
         aceptaTerminos: true,
         versionTerminos: VERSION_TERMINOS,
       });
@@ -85,6 +94,8 @@ function Registro() {
         setError('Ya existe una cuenta con ese email o documento');
       } else if (err.response.data?.error === 'DATOS_INVALIDOS') {
         setError(mensajeDelServidor(err) || 'Revisá los datos ingresados');
+      } else if (err.response.data?.error === 'TURNOS_INEXISTENTES') {
+        setError('El turno elegido ya no está disponible. Elegí otro.');
       } else if (err.response.data?.error === 'EMAIL_VERIFICACION_NO_ENVIADO') {
         // La cuenta quedó creada pero el mail no salió: se puede reenviar.
         setPaso('codigo');
@@ -260,6 +271,18 @@ function Registro() {
         <Input label="Portfolio" id="urlPortfolio" name="urlPortfolio" type="url"
           placeholder="https://..."
           value={form.urlPortfolio} onChange={handleChange} maxLength={500} />
+
+        <div className="auth__campo">
+          <label htmlFor="turno" className="auth__label">Turno *</label>
+          <SelectorTurnos
+            id="turno"
+            turnos={turnos}
+            valor={form.turnos}
+            onChange={(seleccion) => setForm({ ...form, turnos: seleccion })}
+            requerido
+          />
+          {errorTurnos && <p className="auth__error">{errorTurnos}</p>}
+        </div>
 
         <label className="auth__check">
           <input

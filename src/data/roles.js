@@ -17,6 +17,9 @@ export const ROLES_TRABAJADORES = CODIGOS.filter((rol) => rol !== 'alumno');
 // Editan datos y restablecen la contraseña de otros trabajadores.
 export const ROLES_ADMINISTRADORES = ['superadmin', 'administrador'];
 
+// Dan de alta turnos (CU18). Tiene que coincidir con turno.routes.js del backend.
+export const ROLES_ALTA_TURNOS = ['superadmin', 'administrador', 'staff'];
+
 export function nombreRol(rol) {
   return ROLES.find(([codigo]) => codigo === rol)?.[1] || rol;
 }

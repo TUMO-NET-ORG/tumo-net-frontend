@@ -30,6 +30,12 @@ const TRAZOS = {
       <path d="M10 8l-4 4 4 4M6 12h10" />
     </>
   ),
+  reloj: (
+    <>
+      <circle cx="12" cy="12" r="8" />
+      <path d="M12 8v4l3 2" />
+    </>
+  ),
   megafono: (
     <>
       <path d="M4 10v4h3l7 4V6L7 10z" />

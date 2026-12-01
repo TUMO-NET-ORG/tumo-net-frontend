@@ -1,0 +1,6 @@
+/* Usa los estilos de AdministrarGrupos.css (grupos__*); acá solo lo propio de turnos. */
+.turnos__alta label:first-child { flex: 0 1 160px; }
+.turnos__exito { margin: -8px 0 16px; color: var(--color-exito, #1f7a3a); font-weight: 600; }
+.turnos__campo-error { margin: 0; color: var(--color-error); font-size: .85rem; font-weight: 400; }
+.turnos__aviso { margin: 0 0 20px; color: var(--color-texto-suave); }
+.turnos__ejemplo { margin: -8px 0 20px; color: var(--color-texto-suave); font-size: .9rem; }
