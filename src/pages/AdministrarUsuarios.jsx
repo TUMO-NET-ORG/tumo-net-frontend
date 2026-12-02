@@ -3,6 +3,7 @@ import { Link, useNavigate } from 'react-router-dom';
 import { listarUsuariosAdministracion } from '../services/usuariosService.js';
 import { useAuth } from '../context/useAuth';
 import { rolIgualOInferior } from '../data/roles';
+import AdminLayout from '../components/AdminLayout.jsx';
 import FiltroTurnos from '../components/FiltroTurnos.jsx';
 import { useTurnos } from '../hooks/useTurnos';
 import './AdministrarUsuarios.css';
@@ -111,130 +112,131 @@ function AdministrarUsuarios() {
   }
 
   return (
-    <main className="administracion">
-      <header className="administracion__encabezado">
-        <div>
-          <Link to="/inicio" className="administracion__volver">← Inicio</Link>
-          <h1>Usuarios</h1>
-          <p>Administración individual de cuentas.</p>
-        </div>
-        <Link className="administracion__crear" to="/administracion/usuarios/nuevo">
-          Crear usuario
-        </Link>
-      </header>
-
-      <form className="administracion__filtros" onSubmit={buscar}>
-        <label>
-          <span>Búsqueda</span>
-          <input
-            type="search"
-            value={busqueda}
-            onChange={(event) => setBusqueda(event.target.value)}
-            placeholder="Nombre, apellido o email"
-          />
-        </label>
-        <label>
-          <span>Rol</span>
-          <select value={rol} onChange={cambiarRol}>
-            <option value="">Todos los roles</option>
-            {roles.map((rolCatalogo) => (
-              <option key={rolCatalogo.codigo} value={rolCatalogo.codigo}>{rolCatalogo.nombre}</option>
-            ))}
-          </select>
-        </label>
-        <label>
-          <span>Estado</span>
-          <select value={estado} onChange={cambiarEstado}>
-            <option value="">Todos los estados</option>
-            {estados.map((estadoCatalogo) => (
-              <option key={estadoCatalogo.codigo} value={estadoCatalogo.codigo}>{estadoCatalogo.nombre}</option>
-            ))}
-          </select>
-        </label>
-        <FiltroTurnos turnos={turnos} valor={turnosFiltro} onChange={cambiarTurnos} />
-        <button type="submit" className="administracion__buscar">Buscar</button>
-      </form>
-
-      {error && <p className="administracion__error" role="alert">{error}</p>}
-
-      {cargando ? (
-        <p className="administracion__estado">Cargando usuarios…</p>
-      ) : usuarios.length === 0 ? (
-        <p className="administracion__estado">No se encontraron usuarios.</p>
-      ) : (
-        <>
-          <div className="administracion__tabla-contenedor">
-            <table className="administracion__tabla">
-              <thead>
-                <tr>
-                  <th>Usuario</th>
-                  <th>Email</th>
-                  <th>Rol</th>
-                  <th>Turnos</th>
-                  <th>Estado</th>
-                  <th><span className="sr-only">Acciones</span></th>
-                </tr>
-              </thead>
-              <tbody>
-                {usuarios.map((usuario) => (
-                  <tr key={usuario.id}>
-                    <td data-label="Usuario">
-                      <strong>{usuario.nombre} {usuario.apellido}</strong>
-                      <small>{usuario.documento}</small>
-                    </td>
-                    <td data-label="Email">{usuario.email}</td>
-                    <td data-label="Rol">{nombreRol(usuario.rol)}</td>
-                    <td data-label="Turnos">
-                      {usuario.turnos?.length ? usuario.turnos.join(', ') : '—'}
-                    </td>
-                    <td data-label="Estado">
-                      <span className={`administracion__estado-badge administracion__estado-badge--${usuario.estado}`}>
-                        {nombreEstado(usuario.estado)}
-                      </span>
-                    </td>
-                    <td>
-                      {/* Solo se gestiona a usuarios con rol igual o inferior al propio */}
-                      {rolIgualOInferior(usuario.rol, usuarioAutenticado?.rol) && (
-                        <button
-                          type="button"
-                          className="administracion__editar"
-                          onClick={() => navigate(`/administracion/usuarios/${usuario.id}/editar`)}
-                        >
-                          Editar
-                        </button>
-                      )}
-                    </td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
+    <AdminLayout>
+      <main className="administracion">
+        <header className="administracion__encabezado">
+          <div>
+            <h1>Usuarios</h1>
+            <p>Administración individual de cuentas.</p>
           </div>
+          <Link className="administracion__crear" to="/administracion/usuarios/nuevo">
+            Crear usuario
+          </Link>
+        </header>
 
-          <footer className="administracion__paginacion">
-            <span>
-              Página {paginacion.pagina} de {paginacion.totalPaginas || 1}
-              {' '}— {paginacion.total} usuarios
-            </span>
-            <div>
-              <button
-                type="button"
-                disabled={pagina <= 1}
-                onClick={() => setPagina((actual) => actual - 1)}
-              >
-                Anterior
-              </button>
-              <button
-                type="button"
-                disabled={pagina >= paginacion.totalPaginas}
-                onClick={() => setPagina((actual) => actual + 1)}
-              >
-                Siguiente
-              </button>
+        <form className="administracion__filtros" onSubmit={buscar}>
+          <label>
+            <span>Búsqueda</span>
+            <input
+              type="search"
+              value={busqueda}
+              onChange={(event) => setBusqueda(event.target.value)}
+              placeholder="Nombre, apellido o email"
+            />
+          </label>
+          <label>
+            <span>Rol</span>
+            <select value={rol} onChange={cambiarRol}>
+              <option value="">Todos los roles</option>
+              {roles.map((rolCatalogo) => (
+                <option key={rolCatalogo.codigo} value={rolCatalogo.codigo}>{rolCatalogo.nombre}</option>
+              ))}
+            </select>
+          </label>
+          <label>
+            <span>Estado</span>
+            <select value={estado} onChange={cambiarEstado}>
+              <option value="">Todos los estados</option>
+              {estados.map((estadoCatalogo) => (
+                <option key={estadoCatalogo.codigo} value={estadoCatalogo.codigo}>{estadoCatalogo.nombre}</option>
+              ))}
+            </select>
+          </label>
+          <FiltroTurnos turnos={turnos} valor={turnosFiltro} onChange={cambiarTurnos} />
+          <button type="submit" className="administracion__buscar">Buscar</button>
+        </form>
+
+        {error && <p className="administracion__error" role="alert">{error}</p>}
+
+        {cargando ? (
+          <p className="administracion__estado">Cargando usuarios…</p>
+        ) : usuarios.length === 0 ? (
+          <p className="administracion__estado">No se encontraron usuarios.</p>
+        ) : (
+          <>
+            <div className="administracion__tabla-contenedor">
+              <table className="administracion__tabla">
+                <thead>
+                  <tr>
+                    <th>Usuario</th>
+                    <th>Email</th>
+                    <th>Rol</th>
+                    <th>Turnos</th>
+                    <th>Estado</th>
+                    <th><span className="sr-only">Acciones</span></th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {usuarios.map((usuario) => (
+                    <tr key={usuario.id}>
+                      <td data-label="Usuario">
+                        <strong>{usuario.nombre} {usuario.apellido}</strong>
+                        <small>{usuario.documento}</small>
+                      </td>
+                      <td data-label="Email">{usuario.email}</td>
+                      <td data-label="Rol">{nombreRol(usuario.rol)}</td>
+                      <td data-label="Turnos">
+                        {usuario.turnos?.length ? usuario.turnos.join(', ') : '—'}
+                      </td>
+                      <td data-label="Estado">
+                        <span className={`administracion__estado-badge administracion__estado-badge--${usuario.estado}`}>
+                          {nombreEstado(usuario.estado)}
+                        </span>
+                      </td>
+                      <td>
+                        {/* Solo se gestiona a usuarios con rol igual o inferior al propio */}
+                        {rolIgualOInferior(usuario.rol, usuarioAutenticado?.rol) && (
+                          <button
+                            type="button"
+                            className="administracion__editar"
+                            onClick={() => navigate(`/administracion/usuarios/${usuario.id}/editar`)}
+                          >
+                            Editar
+                          </button>
+                        )}
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
             </div>
-          </footer>
-        </>
-      )}
-    </main>
+
+            <footer className="administracion__paginacion">
+              <span>
+                Página {paginacion.pagina} de {paginacion.totalPaginas || 1}
+                {' '}— {paginacion.total} usuarios
+              </span>
+              <div>
+                <button
+                  type="button"
+                  disabled={pagina <= 1}
+                  onClick={() => setPagina((actual) => actual - 1)}
+                >
+                  Anterior
+                </button>
+                <button
+                  type="button"
+                  disabled={pagina >= paginacion.totalPaginas}
+                  onClick={() => setPagina((actual) => actual + 1)}
+                >
+                  Siguiente
+                </button>
+              </div>
+            </footer>
+          </>
+        )}
+      </main>
+    </AdminLayout>
   );
 }
 

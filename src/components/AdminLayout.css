@@ -1,0 +1,214 @@
+/* Marco de las pantallas de administración.
+   Mobile-first: en el celular la barra muestra el logo y la cuenta, y las
+   secciones se desplazan horizontalmente. Desde 768px se ve el nombre. */
+
+.admin {
+  min-height: 100vh;
+  background: var(--color-superficie);
+}
+
+/* ---- Barra superior ---- */
+.admin__barra {
+  position: sticky;
+  top: 0;
+  z-index: 5;
+  background: var(--color-fondo);
+  border-bottom: 1px solid var(--color-borde);
+}
+
+.admin__barra-interior,
+.admin__nav-interior {
+  display: flex;
+  align-items: center;
+  max-width: 1180px;
+  margin: 0 auto;
+  padding: 12px 16px;
+  box-sizing: border-box;
+}
+
+.admin__barra-interior {
+  gap: 12px;
+}
+
+.admin__logo {
+  font-family: var(--fuente-titulos);
+  font-size: 1.4rem;
+  font-weight: 800;
+  letter-spacing: 0.5px;
+  color: var(--color-texto);
+  text-decoration: none;
+}
+
+.admin__logo span {
+  color: var(--color-primario);
+}
+
+.admin__etiqueta {
+  padding: 4px 10px;
+  border-radius: 999px;
+  background: var(--color-superficie);
+  color: var(--color-texto-suave);
+  font-size: 0.8rem;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.5px;
+}
+
+.admin__cuenta {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin-left: auto;
+}
+
+.admin__avatar {
+  display: grid;
+  place-items: center;
+  width: 36px;
+  height: 36px;
+  border-radius: 50%;
+  background: var(--color-primario);
+  color: #fff;
+  font-size: 0.85rem;
+  font-weight: 700;
+}
+
+.admin__cuenta-datos {
+  display: none;
+  flex-direction: column;
+  line-height: 1.2;
+}
+
+.admin__cuenta-datos small {
+  color: var(--color-texto-suave);
+}
+
+.admin__salir {
+  display: grid;
+  place-items: center;
+  width: 38px;
+  height: 38px;
+  border: 1px solid var(--color-borde);
+  border-radius: 50%;
+  background: transparent;
+  color: var(--color-texto);
+  cursor: pointer;
+}
+
+.admin__salir:hover {
+  border-color: var(--color-error);
+  color: var(--color-error);
+}
+
+/* ---- Secciones ---- */
+.admin__nav {
+  border-top: 1px solid var(--color-borde);
+}
+
+.admin__nav-interior {
+  gap: 4px;
+  padding-top: 0;
+  padding-bottom: 0;
+  overflow-x: auto;
+  position: relative; /* referencia de offsetLeft para centrar la sección activa */
+  scrollbar-width: none; /* se desliza con el dedo, sin barra visible */
+}
+
+.admin__nav-interior::-webkit-scrollbar {
+  display: none;
+}
+
+.admin__nav-item {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 12px 14px;
+  border-bottom: 3px solid transparent;
+  color: var(--color-texto-suave);
+  font-weight: 600;
+  text-decoration: none;
+  white-space: nowrap;
+}
+
+.admin__nav-item:hover {
+  color: var(--color-texto);
+}
+
+.admin__nav-item.active {
+  border-bottom-color: var(--color-primario);
+  color: var(--color-primario);
+}
+
+/* ---- Formularios de alta y edición ---- */
+.admin__contenido-formulario {
+  max-width: 1180px;
+  margin: 0 auto;
+  padding: 24px 16px 48px;
+  box-sizing: border-box;
+}
+
+.admin__tarjeta {
+  max-width: 480px;
+  padding: 24px 20px;
+  border: 1px solid var(--color-borde);
+  border-radius: 16px;
+  background: var(--color-fondo);
+  box-sizing: border-box;
+}
+
+.admin__tarjeta--amplia {
+  max-width: 760px;
+}
+
+/* Los formularios reutilizan las clases auth__*: acá se alinean a la izquierda
+   como en un panel, en lugar de centrarse como en el login. */
+.admin__tarjeta .auth__encabezado {
+  margin-bottom: 24px;
+  padding-bottom: 16px;
+  border-bottom: 1px solid var(--color-borde);
+  text-align: left;
+}
+
+.admin__tarjeta .auth__titulo {
+  margin-bottom: 4px;
+  font-size: 1.6rem;
+}
+
+.admin__tarjeta .auth__volver {
+  text-align: left;
+}
+
+@media (min-width: 768px) {
+  .admin__barra-interior,
+  .admin__nav-interior {
+    padding-left: 32px;
+    padding-right: 32px;
+  }
+
+  .admin__cuenta-datos {
+    display: flex;
+  }
+
+  .admin__contenido-formulario {
+    padding: 32px 32px 64px;
+  }
+
+  .admin__tarjeta {
+    padding: 32px;
+  }
+}
+
+/* Los listados ya no ocupan toda la pantalla: la barra suma su alto. */
+.admin .grupos,
+.admin .administracion {
+  min-height: auto;
+}
+
+/* Mismo margen lateral que la barra, para que todo quede alineado. */
+@media (min-width: 768px) {
+  .admin .grupos,
+  .admin .administracion {
+    padding-left: 32px;
+    padding-right: 32px;
+  }
+}

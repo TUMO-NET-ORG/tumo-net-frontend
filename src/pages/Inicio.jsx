@@ -11,7 +11,8 @@ import {
   listarDisciplinasPublicacion,
   listarPublicaciones,
 } from '../services/publicacionesService';
-import { esTrabajador } from '../data/roles';
+import { esAdministrador, esTrabajador } from '../data/roles';
+import { verificarTexto } from '../services/palabrasService.js';
 import './Inicio.css';
 
 const NOMBRES_ROL = {
@@ -162,6 +163,13 @@ function Inicio() {
   const [imagenesPublicacion, setImagenesPublicacion] = useState([]);
   const [guardandoPublicacion, setGuardandoPublicacion] = useState(false);
   const [errorPublicacion, setErrorPublicacion] = useState('');
+  // CU04 (RF43): palabras inapropiadas encontradas en el texto de la publicación
+  // Se guarda qué texto se verificó: si el usuario ya lo cambió, el aviso sigue
+  // a la vista hasta la próxima verificación, pero no bloquea el botón.
+  const [verificacion, setVerificacion] = useState({ texto: '', palabras: [] });
+  const palabrasInapropiadas = verificacion.palabras;
+  const textoBloqueado = palabrasInapropiadas.length > 0
+    && verificacion.texto === textoPublicacion.trim();
   const [publicacionesApi, setPublicacionesApi] = useState([]);
   const [cargandoPublicaciones, setCargandoPublicaciones] = useState(true);
   const [errorFeed, setErrorFeed] = useState('');
@@ -254,6 +262,33 @@ function Inicio() {
     navigate('/login', { replace: true });
   }
 
+  // CU04 (RF43): mientras se escribe, se revisa el texto contra la lista de palabras
+  // inapropiadas (esperando a que se deje de tipear). El backend igual lo vuelve a
+  // revisar al publicar, así que si esta consulta falla no se bloquea nada.
+  useEffect(() => {
+    if (!publicacionAbierta) return undefined;
+    const texto = textoPublicacion.trim();
+    if (!texto) return undefined; // el aviso se limpia en cambiarTextoPublicacion
+    let cancelado = false;
+    const espera = setTimeout(async () => {
+      try {
+        const palabras = await verificarTexto(texto);
+        if (!cancelado) setVerificacion({ texto, palabras });
+      } catch {
+        if (!cancelado) setVerificacion({ texto, palabras: [] });
+      }
+    }, 500);
+    return () => {
+      cancelado = true;
+      clearTimeout(espera);
+    };
+  }, [textoPublicacion, publicacionAbierta]);
+
+  function cambiarTextoPublicacion(texto) {
+    setTextoPublicacion(texto);
+    if (!texto.trim()) setVerificacion({ texto: '', palabras: [] });
+  }
+
   function abrirPublicacion() {
     setErrorPublicacion('');
     setPublicacionAbierta(true);
@@ -301,14 +336,10 @@ function Inicio() {
     setZoomImagen(Math.min(4, Math.max(0.5, siguienteZoom)));
   }
 
-  function cerrarImagen() {
-    setImagenAmpliada(null);
-    setZoomImagen(1);
-  }
-
   async function publicar(event) {
     event.preventDefault();
     setErrorPublicacion('');
+    if (textoBloqueado) return;
     if (!textoPublicacion.trim()) {
       setErrorPublicacion('Escribí el texto de la publicación');
       return;
@@ -334,9 +365,16 @@ function Inicio() {
       setRevisionFeed((revision) => revision + 1);
       setAviso('Publicación creada');
     } catch (err) {
-      setErrorPublicacion(
-        err.response?.data?.mensaje || 'No se pudo crear la publicación',
-      );
+      if (err.response?.data?.error === 'CONTENIDO_INAPROPIADO') {
+        setVerificacion({
+          texto: textoPublicacion.trim(),
+          palabras: err.response.data.palabras || [],
+        });
+      } else {
+        setErrorPublicacion(
+          err.response?.data?.mensaje || 'No se pudo crear la publicación',
+        );
+      }
     } finally {
       setGuardandoPublicacion(false);
     }
@@ -437,6 +475,16 @@ function Inicio() {
               >
                 <Icono nombre="perfil" tamano={22} />
                 Grupos
+              </button>
+            )}
+            {esAdministrador(usuario.rol) && (
+              <button
+                type="button"
+                className="feed__nav-item"
+                onClick={() => navigate('/administracion/palabras')}
+              >
+                <Icono nombre="megafono" tamano={22} />
+                Palabras inapropiadas
               </button>
             )}
             {esTrabajador(usuario.rol) && (
@@ -601,7 +649,7 @@ function Inicio() {
               <textarea
                 id="publicacion-texto"
                 value={textoPublicacion}
-                onChange={(event) => setTextoPublicacion(event.target.value)}
+                onChange={(event) => cambiarTextoPublicacion(event.target.value)}
                 maxLength={5000}
                 rows={5}
                 required
@@ -645,8 +693,20 @@ function Inicio() {
                 </p>
               )}
 
+              {palabrasInapropiadas.length > 0 && (
+                <div className="publicacion__advertencia" role="alert">
+                  <strong>Tu publicación contiene palabras no permitidas:</strong>{' '}
+                  {palabrasInapropiadas.join(', ')}.
+                  <br />
+                  Modificá el texto para poder publicar.
+                </div>
+              )}
               {errorPublicacion && <p className="publicacion__error" role="alert">{errorPublicacion}</p>}
-              <button type="submit" className="publicacion__guardar" disabled={guardandoPublicacion}>
+              <button
+                type="submit"
+                className="publicacion__guardar"
+                disabled={guardandoPublicacion || textoBloqueado}
+              >
                 {guardandoPublicacion ? 'Publicando…' : 'Publicar'}
               </button>
             </form>
@@ -740,6 +800,16 @@ function Inicio() {
                   Turnos
                 </button>
               </>
+            )}
+            {esAdministrador(usuario.rol) && (
+              <button
+                type="button"
+                className="feed__salir"
+                onClick={() => navigate('/administracion/palabras')}
+              >
+                <Icono nombre="megafono" tamano={20} />
+                Palabras inapropiadas
+              </button>
             )}
 
             <button
