@@ -8,6 +8,8 @@ import {
 } from '../data/feedEjemplo';
 import {
   crearPublicacion,
+  darDeBajaPublicacion,
+  editarPublicacion,
   listarDisciplinasPublicacion,
   listarPublicaciones,
 } from '../services/publicacionesService';
@@ -68,7 +70,20 @@ function Comunicado({ className = '' }) {
   );
 }
 
-function Publicacion({ publicacion, meGusta, onMeGusta, onProximamente, onAbrirImagen }) {
+function Publicacion({
+  publicacion,
+  usuarioId,
+  meGusta,
+  onMeGusta,
+  onProximamente,
+  onAbrirImagen,
+  onEditar,
+  onEliminar,
+  onDenunciar,
+}) {
+  const [menuAbierto, setMenuAbierto] = useState(false);
+  const menuRef = useRef(null);
+  const esPropia = Number(publicacion.usuario_id) === Number(usuarioId);
   const disciplina = DISCIPLINAS[publicacion.disciplina] || {
     nombre: publicacion.disciplina_nombre || publicacion.disciplina,
     texto: '#62666d',
@@ -77,19 +92,77 @@ function Publicacion({ publicacion, meGusta, onMeGusta, onProximamente, onAbrirI
   const reacciones = (publicacion.reacciones || 0) + (meGusta ? 1 : 0);
   const comentarios = publicacion.comentarios || 0;
 
+  useEffect(() => {
+    if (!menuAbierto) return undefined;
+    const alHacerClickAfuera = (event) => {
+      if (!menuRef.current?.contains(event.target)) setMenuAbierto(false);
+    };
+    const alPresionarEscape = (event) => {
+      if (event.key === 'Escape') setMenuAbierto(false);
+    };
+    document.addEventListener('pointerdown', alHacerClickAfuera);
+    document.addEventListener('keydown', alPresionarEscape);
+    return () => {
+      document.removeEventListener('pointerdown', alHacerClickAfuera);
+      document.removeEventListener('keydown', alPresionarEscape);
+    };
+  }, [menuAbierto]);
+
   return (
     <article className="feed__tarjeta">
       <header className="feed__autor">
-        <div className="feed__avatar" style={{ background: color }} aria-hidden="true">
-          {iniciales(publicacion.autor)}
+        <div className="feed__autor-identidad">
+          <div className="feed__avatar" style={{ background: color }} aria-hidden="true">
+            {iniciales(publicacion.autor)}
+          </div>
+          <div>
+            <p className="feed__nombre">
+              {publicacion.autor} <Etiqueta disciplina={publicacion.disciplina} />
+            </p>
+            <p className="feed__hace">{publicacion.hace}</p>
+          </div>
         </div>
-        <div>
-          <p className="feed__nombre">
-            {publicacion.autor} <Etiqueta disciplina={publicacion.disciplina} />
-          </p>
-          <p className="feed__hace">{publicacion.hace}</p>
-        </div>
+        {!publicacion.eliminada && (
+          <div className="feed__opciones" ref={menuRef}>
+            <button
+              type="button"
+              className="feed__opciones-boton"
+              aria-label="Opciones de la publicación"
+              aria-expanded={menuAbierto}
+              onClick={() => setMenuAbierto((abierto) => !abierto)}
+            >
+              <Icono nombre="opciones" />
+            </button>
+            {menuAbierto && (
+              <div className="feed__opciones-menu" role="menu">
+                {esPropia ? (
+                  <>
+                    <button type="button" role="menuitem" onClick={() => {
+                      setMenuAbierto(false);
+                      onEditar(publicacion);
+                    }}>Editar publicación</button>
+                    <button type="button" className="feed__opciones-eliminar" role="menuitem" onClick={() => {
+                      setMenuAbierto(false);
+                      onEliminar(publicacion);
+                    }}>Eliminar publicación</button>
+                  </>
+                ) : (
+                  <button type="button" role="menuitem" onClick={() => {
+                    setMenuAbierto(false);
+                    onDenunciar(publicacion);
+                  }}>Denunciar publicación</button>
+                )}
+              </div>
+            )}
+          </div>
+        )}
       </header>
+
+      {publicacion.eliminada && (
+        <p className="feed__baja-etiqueta">
+          Dada de baja el {formatearFecha(publicacion.fecha_eliminacion)}
+        </p>
+      )}
 
       <p className="feed__texto">
         {publicacion.texto}
@@ -123,22 +196,24 @@ function Publicacion({ publicacion, meGusta, onMeGusta, onProximamente, onAbrirI
         </div>
       )}
 
-      <footer className="feed__acciones">
-        <button
-          type="button"
-          className={`feed__accion ${meGusta ? 'feed__accion--activa' : ''}`}
-          onClick={onMeGusta}
-          aria-pressed={meGusta}
-        >
-          <Icono nombre="corazon" relleno={meGusta} tamano={22} />
-          {reacciones} reacciones
-        </button>
-        <button type="button" className="feed__accion" onClick={onProximamente}>
-          <Icono nombre="comentario" tamano={22} />
-          {comentarios}
-          <span className="sr-only"> comentarios</span>
-        </button>
-      </footer>
+      {!publicacion.eliminada && (
+        <footer className="feed__acciones">
+          <button
+            type="button"
+            className={`feed__accion ${meGusta ? 'feed__accion--activa' : ''}`}
+            onClick={onMeGusta}
+            aria-pressed={meGusta}
+          >
+            <Icono nombre="corazon" relleno={meGusta} tamano={22} />
+            {reacciones} reacciones
+          </button>
+          <button type="button" className="feed__accion" onClick={onProximamente}>
+            <Icono nombre="comentario" tamano={22} />
+            {comentarios}
+            <span className="sr-only"> comentarios</span>
+          </button>
+        </footer>
+      )}
     </article>
   );
 }
@@ -150,17 +225,22 @@ function Publicacion({ publicacion, meGusta, onMeGusta, onProximamente, onAbrirI
 function Inicio() {
   const { usuario, logout } = useAuth();
   const navigate = useNavigate();
+  const puedeVerPublicacionesDadasDeBaja = esAdministrador(usuario.rol);
   const [filtro, setFiltro] = useState('todo');
   const [meGusta, setMeGusta] = useState({});
   const [perfilAbierto, setPerfilAbierto] = useState(false);
   const [aviso, setAviso] = useState('');
   const [saliendo, setSaliendo] = useState(false);
   const [publicacionAbierta, setPublicacionAbierta] = useState(false);
+  const [publicacionEditando, setPublicacionEditando] = useState(null);
   const [disciplinasApi, setDisciplinasApi] = useState([]);
   const [textoPublicacion, setTextoPublicacion] = useState('');
   const [enlacePublicacion, setEnlacePublicacion] = useState('');
   const [disciplinaPublicacion, setDisciplinaPublicacion] = useState('');
   const [imagenesPublicacion, setImagenesPublicacion] = useState([]);
+  const [imagenesExistentes, setImagenesExistentes] = useState([]);
+  const [imagenesEliminar, setImagenesEliminar] = useState([]);
+  const [estadoPublicaciones, setEstadoPublicaciones] = useState('activas');
   const [guardandoPublicacion, setGuardandoPublicacion] = useState(false);
   const [errorPublicacion, setErrorPublicacion] = useState('');
   // CU04 (RF43): palabras inapropiadas encontradas en el texto de la publicación
@@ -196,19 +276,24 @@ function Inicio() {
     listarPublicaciones({
       disciplina: filtro === 'todo' ? undefined : filtro,
       limite: 50,
+      estado: puedeVerPublicacionesDadasDeBaja ? estadoPublicaciones : 'activas',
     })
       .then((datos) => {
         if (!cancelado) {
           setErrorFeed('');
           setPublicacionesApi(datos.publicaciones.map((publicacion) => ({
             id: publicacion.id,
+            usuario_id: publicacion.usuario_id,
             autor: `${publicacion.autor_nombre} ${publicacion.autor_apellido}`.trim(),
             disciplina: publicacion.disciplina_codigo,
+            disciplina_id: publicacion.disciplina_id,
             disciplina_nombre: publicacion.disciplina_nombre,
             hace: formatearFecha(publicacion.fecha_creacion),
             texto: publicacion.texto,
             enlace_url: publicacion.enlace_url,
             imagenes: publicacion.imagenes,
+            eliminada: publicacion.fecha_eliminacion !== null,
+            fecha_eliminacion: publicacion.fecha_eliminacion,
             reacciones: 0,
             comentarios: 0,
           })));
@@ -221,7 +306,7 @@ function Inicio() {
         if (!cancelado) setCargandoPublicaciones(false);
       });
     return () => { cancelado = true; };
-  }, [filtro, revisionFeed]);
+  }, [filtro, revisionFeed, estadoPublicaciones, puedeVerPublicacionesDadasDeBaja]);
 
   useEffect(() => {
     if (!aviso) return undefined;
@@ -291,6 +376,14 @@ function Inicio() {
 
   function abrirPublicacion() {
     setErrorPublicacion('');
+    setPublicacionEditando(null);
+    setTextoPublicacion('');
+    setEnlacePublicacion('');
+    setDisciplinaPublicacion('');
+    setImagenesPublicacion([]);
+    setImagenesExistentes([]);
+    setImagenesEliminar([]);
+    setVerificacion({ texto: '', palabras: [] });
     setPublicacionAbierta(true);
   }
 
@@ -298,6 +391,37 @@ function Inicio() {
     if (guardandoPublicacion) return;
     setPublicacionAbierta(false);
     setErrorPublicacion('');
+    setPublicacionEditando(null);
+  }
+
+  function abrirEdicion(publicacion) {
+    setErrorPublicacion('');
+    setPublicacionEditando(publicacion);
+    setTextoPublicacion(publicacion.texto);
+    setEnlacePublicacion(publicacion.enlace_url || '');
+    setDisciplinaPublicacion(String(publicacion.disciplina_id));
+    setImagenesPublicacion([]);
+    setImagenesExistentes(publicacion.imagenes);
+    setImagenesEliminar([]);
+    setVerificacion({ texto: '', palabras: [] });
+    setPublicacionAbierta(true);
+  }
+
+  async function borrarMiPublicacion(publicacion) {
+    const confirmar = window.confirm('¿Querés dar de baja esta publicación? No aparecerá más en el feed.');
+    if (!confirmar) return;
+
+    try {
+      await darDeBajaPublicacion(publicacion.id);
+      setRevisionFeed((revision) => revision + 1);
+      setAviso('Publicación dada de baja');
+    } catch (error) {
+      setAviso(error.response?.data?.mensaje || 'No se pudo eliminar la publicación');
+    }
+  }
+
+  function denunciarPublicacion() {
+    setAviso('La opción de denunciar estará disponible más adelante');
   }
 
   function cerrarImagen() {
@@ -351,19 +475,30 @@ function Inicio() {
 
     setGuardandoPublicacion(true);
     try {
-      await crearPublicacion({
+      const datosPublicacion = {
         texto: textoPublicacion,
         enlaceUrl: enlacePublicacion,
         disciplinaId: Number(disciplinaPublicacion),
-        imagenes: imagenesPublicacion,
-      });
+      };
+      if (publicacionEditando) {
+        await editarPublicacion(publicacionEditando.id, {
+          ...datosPublicacion,
+          imagenes: imagenesPublicacion,
+          imagenesEliminar,
+        });
+      } else {
+        await crearPublicacion({ ...datosPublicacion, imagenes: imagenesPublicacion });
+      }
       setTextoPublicacion('');
       setEnlacePublicacion('');
       setDisciplinaPublicacion('');
       setImagenesPublicacion([]);
+      setImagenesExistentes([]);
+      setImagenesEliminar([]);
       setPublicacionAbierta(false);
+      setPublicacionEditando(null);
       setRevisionFeed((revision) => revision + 1);
-      setAviso('Publicación creada');
+      setAviso(publicacionEditando ? 'Publicación actualizada' : 'Publicación creada');
     } catch (err) {
       if (err.response?.data?.error === 'CONTENIDO_INAPROPIADO') {
         setVerificacion({
@@ -538,9 +673,27 @@ function Inicio() {
           </nav>
 
           <div className="feed__contenido">
-            <p className="feed__saludo">
-              ¡Hola, <strong>{usuario.nombre}</strong>! Esto es lo nuevo en la comunidad.
-            </p>
+            <div className="feed__bienvenida">
+              <p className="feed__saludo">
+                ¡Hola, <strong>{usuario.nombre}</strong>! Esto es lo nuevo en la comunidad.
+              </p>
+              {puedeVerPublicacionesDadasDeBaja && (
+                <button
+                  type="button"
+                  className={`feed__estado-cabecera ${estadoPublicaciones === 'activas' ? 'feed__estado-cabecera--activas' : ''}`}
+                  aria-pressed={estadoPublicaciones === 'dadas_de_baja'}
+                  aria-label={`Mostrar publicaciones ${estadoPublicaciones === 'activas' ? 'dadas de baja' : 'activas'}`}
+                  onClick={() => {
+                    setCargandoPublicaciones(true);
+                    setEstadoPublicaciones((estado) => (
+                      estado === 'activas' ? 'dadas_de_baja' : 'activas'
+                    ));
+                  }}
+                >
+                  {estadoPublicaciones === 'activas' ? 'Activas' : 'Dadas de baja'}
+                </button>
+              )}
+            </div>
 
             {/* En pantallas anchas el comunicado va en la columna derecha */}
             {filtro === 'todo' && <Comunicado className="feed__comunicado--en-feed" />}
@@ -555,10 +708,14 @@ function Inicio() {
               <Publicacion
                 key={p.id}
                 publicacion={p}
+                usuarioId={usuario.id}
                 meGusta={Boolean(meGusta[p.id])}
                 onMeGusta={() => setMeGusta((prev) => ({ ...prev, [p.id]: !prev[p.id] }))}
                 onProximamente={proximamente}
                 onAbrirImagen={abrirImagen}
+                onEditar={abrirEdicion}
+                onEliminar={borrarMiPublicacion}
+                onDenunciar={denunciarPublicacion}
               />
             ))}
           </div>
@@ -639,7 +796,9 @@ function Inicio() {
         }}>
           <section className="publicacion__modal" role="dialog" aria-modal="true" aria-labelledby="publicacion-titulo">
             <header className="publicacion__encabezado">
-              <h2 id="publicacion-titulo">Crear publicación</h2>
+              <h2 id="publicacion-titulo">
+                {publicacionEditando ? 'Editar publicación' : 'Crear publicación'}
+              </h2>
               <button type="button" className="publicacion__cerrar" onClick={cerrarPublicacion} aria-label="Cerrar">
                 ×
               </button>
@@ -680,12 +839,40 @@ function Inicio() {
               />
 
               <label htmlFor="publicacion-imagenes">Imágenes</label>
+              {publicacionEditando && imagenesExistentes.length > 0 && (
+                <div className="publicacion__imagenes-actuales">
+                  {imagenesExistentes.map((imagen) => {
+                    const marcadaParaEliminar = imagenesEliminar.includes(imagen.id);
+                    return (
+                      <div
+                        key={imagen.id}
+                        className={`publicacion__imagen-actual ${marcadaParaEliminar ? 'publicacion__imagen-actual--quitada' : ''}`}
+                      >
+                        <img src={`${import.meta.env.VITE_API_URL}${imagen.url}`} alt="" />
+                        <button
+                          type="button"
+                          onClick={() => setImagenesEliminar((ids) => (
+                            marcadaParaEliminar
+                              ? ids.filter((id) => id !== imagen.id)
+                              : [...ids, imagen.id]
+                          ))}
+                        >
+                          {marcadaParaEliminar ? 'Conservar' : 'Quitar'}
+                        </button>
+                      </div>
+                    );
+                  })}
+                </div>
+              )}
               <input
                 id="publicacion-imagenes"
                 type="file"
                 accept="image/jpeg,image/png,image/webp,image/gif"
                 multiple
-                onChange={(event) => setImagenesPublicacion(Array.from(event.target.files).slice(0, 10))}
+                onChange={(event) => {
+                  const disponibles = 10 - imagenesExistentes.length + imagenesEliminar.length;
+                  setImagenesPublicacion(Array.from(event.target.files).slice(0, disponibles));
+                }}
               />
               {imagenesPublicacion.length > 0 && (
                 <p className="publicacion__archivos">
@@ -707,7 +894,9 @@ function Inicio() {
                 className="publicacion__guardar"
                 disabled={guardandoPublicacion || textoBloqueado}
               >
-                {guardandoPublicacion ? 'Publicando…' : 'Publicar'}
+                {guardandoPublicacion
+                  ? (publicacionEditando ? 'Guardando…' : 'Publicando…')
+                  : (publicacionEditando ? 'Guardar cambios' : 'Publicar')}
               </button>
             </form>
           </section>

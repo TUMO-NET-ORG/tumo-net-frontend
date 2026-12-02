@@ -14,6 +14,13 @@ const TRAZOS = {
   ),
   inicio: <path d="M4 11 12 4l8 7v9h-5v-6H9v6H4z" />,
   mas: <path d="M12 5v14M5 12h14" />,
+  opciones: (
+    <>
+      <circle cx="12" cy="5" r="1" />
+      <circle cx="12" cy="12" r="1" />
+      <circle cx="12" cy="19" r="1" />
+    </>
+  ),
   perfil: (
     <>
       <circle cx="12" cy="8" r="4" />
