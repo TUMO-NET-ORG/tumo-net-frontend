@@ -22,3 +22,27 @@ export async function crearPublicacion({ texto, enlaceUrl, disciplinaId, imagene
   });
   return respuesta.data;
 }
+
+export async function editarPublicacion(id, {
+  texto,
+  enlaceUrl,
+  disciplinaId,
+  imagenes,
+  imagenesEliminar,
+}) {
+  const formData = new FormData();
+  formData.append('texto', texto);
+  formData.append('disciplina_id', String(disciplinaId));
+  formData.append('enlace_url', enlaceUrl || '');
+  formData.append('imagenes_eliminar', JSON.stringify(imagenesEliminar));
+  for (const imagen of imagenes) formData.append('imagenes', imagen);
+
+  const respuesta = await api.put(`/api/v1/publicaciones/${id}`, formData, {
+    headers: { 'Content-Type': 'multipart/form-data' },
+  });
+  return respuesta.data;
+}
+
+export async function darDeBajaPublicacion(id) {
+  await api.delete(`/api/v1/publicaciones/${id}`);
+}
