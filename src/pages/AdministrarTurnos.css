@@ -1,5 +1,10 @@
 /* Usa los estilos de AdministrarGrupos.css (grupos__*); acá solo lo propio de turnos. */
 .turnos__alta label:first-child { flex: 0 1 160px; }
+/* En el celular el formulario va en columna: sin esto, los 160px se vuelven alto
+   y queda un hueco entre Referencia y Nombre (igual que .grupos__filtro-tipo). */
+@media (max-width: 700px) {
+  .turnos__alta label:first-child { flex: none; }
+}
 .turnos__exito { margin: -8px 0 16px; color: var(--color-exito, #1f7a3a); font-weight: 600; }
 .turnos__campo-error { margin: 0; color: var(--color-error); font-size: .85rem; font-weight: 400; }
 .turnos__aviso { margin: 0 0 20px; color: var(--color-texto-suave); }

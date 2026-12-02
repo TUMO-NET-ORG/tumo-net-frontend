@@ -40,6 +40,7 @@ function AdminLayout({ children, formulario = false, amplio = false }) {
   const secciones = [
     esTrabajador(usuario.rol) && { ruta: '/administracion/usuarios', texto: 'Usuarios' },
     esTrabajador(usuario.rol) && { ruta: '/administracion/grupos', texto: 'Grupos' },
+    esTrabajador(usuario.rol) && { ruta: '/administracion/turnos', texto: 'Turnos' },
     esAdministrador(usuario.rol) && { ruta: '/administracion/palabras', texto: 'Palabras inapropiadas' },
   ].filter(Boolean);
 
