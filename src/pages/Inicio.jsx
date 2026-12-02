@@ -487,6 +487,16 @@ function Inicio() {
                 Palabras inapropiadas
               </button>
             )}
+            {esTrabajador(usuario.rol) && (
+              <button
+                type="button"
+                className="feed__nav-item"
+                onClick={() => navigate('/administracion/turnos')}
+              >
+                <Icono nombre="reloj" tamano={22} />
+                Turnos
+              </button>
+            )}
             <button type="button" className="feed__nav-item" onClick={proximamente}>
               <Icono nombre="buscar" tamano={22} />
               Buscar
@@ -772,6 +782,22 @@ function Inicio() {
                 >
                   <Icono nombre="mas" tamano={20} />
                   Crear usuario
+                </button>
+                <button
+                  type="button"
+                  className="feed__salir"
+                  onClick={() => navigate('/administracion/grupos')}
+                >
+                  <Icono nombre="perfil" tamano={20} />
+                  Grupos
+                </button>
+                <button
+                  type="button"
+                  className="feed__salir"
+                  onClick={() => navigate('/administracion/turnos')}
+                >
+                  <Icono nombre="reloj" tamano={20} />
+                  Turnos
                 </button>
               </>
             )}

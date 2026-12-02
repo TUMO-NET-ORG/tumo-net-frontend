@@ -30,3 +30,15 @@ export async function editarGrupo(id, datos) {
 export async function borrarGrupo(id) {
   await api.delete(`/api/v1/grupos/${id}`);
 }
+
+// CU18: en los grupos de turno solo se cambian los responsables.
+export async function editarResponsablesGrupo(id, responsables) {
+  const respuesta = await api.put(`/api/v1/grupos/${id}/responsables`, { responsables });
+  return respuesta.data;
+}
+
+// Pantalla de detalle: { grupo, personas, paginacion }. params: { pagina, limite, buscar }.
+export async function listarPersonasGrupo(id, params = {}) {
+  const respuesta = await api.get(`/api/v1/grupos/${id}/personas`, { params });
+  return respuesta.data;
+}

@@ -4,6 +4,8 @@ import { listarUsuariosAdministracion } from '../services/usuariosService.js';
 import { useAuth } from '../context/useAuth';
 import { rolIgualOInferior } from '../data/roles';
 import AdminLayout from '../components/AdminLayout.jsx';
+import FiltroTurnos from '../components/FiltroTurnos.jsx';
+import { useTurnos } from '../hooks/useTurnos';
 import './AdministrarUsuarios.css';
 
 const TAMANIO_PAGINA = 20;
@@ -16,6 +18,8 @@ function AdministrarUsuarios() {
   const [busquedaAplicada, setBusquedaAplicada] = useState('');
   const [rol, setRol] = useState('');
   const [estado, setEstado] = useState('');
+  const [turnosFiltro, setTurnosFiltro] = useState([]); // CU18: ninguno = todos
+  const { turnos } = useTurnos();
   const [pagina, setPagina] = useState(1);
   const [usuarios, setUsuarios] = useState([]);
   const [paginacion, setPaginacion] = useState({
@@ -46,6 +50,7 @@ function AdministrarUsuarios() {
           ...(busquedaAplicada ? { busqueda: busquedaAplicada } : {}),
           ...(rol ? { rol } : {}),
           ...(estado ? { estado } : {}),
+          ...(turnosFiltro.length ? { turnos: turnosFiltro.join(',') } : {}),
           pagina,
           tamanioPagina: TAMANIO_PAGINA,
         });
@@ -70,7 +75,7 @@ function AdministrarUsuarios() {
     return () => {
       cancelado = true;
     };
-  }, [busquedaAplicada, rol, estado, pagina]);
+  }, [busquedaAplicada, rol, estado, turnosFiltro, pagina]);
 
   // Busca mientras se escribe: espera a que se deje de tipear un momento para no
   // pedirle al servidor una búsqueda por cada letra.
@@ -99,6 +104,11 @@ function AdministrarUsuarios() {
   function cambiarEstado(event) {
     setPagina(1);
     setEstado(event.target.value);
+  }
+
+  function cambiarTurnos(seleccion) {
+    setPagina(1);
+    setTurnosFiltro(seleccion);
   }
 
   return (
@@ -142,6 +152,7 @@ function AdministrarUsuarios() {
               ))}
             </select>
           </label>
+          <FiltroTurnos turnos={turnos} valor={turnosFiltro} onChange={cambiarTurnos} />
           <button type="submit" className="administracion__buscar">Buscar</button>
         </form>
 
@@ -160,6 +171,7 @@ function AdministrarUsuarios() {
                     <th>Usuario</th>
                     <th>Email</th>
                     <th>Rol</th>
+                    <th>Turnos</th>
                     <th>Estado</th>
                     <th><span className="sr-only">Acciones</span></th>
                   </tr>
@@ -173,6 +185,9 @@ function AdministrarUsuarios() {
                       </td>
                       <td data-label="Email">{usuario.email}</td>
                       <td data-label="Rol">{nombreRol(usuario.rol)}</td>
+                      <td data-label="Turnos">
+                        {usuario.turnos?.length ? usuario.turnos.join(', ') : '—'}
+                      </td>
                       <td data-label="Estado">
                         <span className={`administracion__estado-badge administracion__estado-badge--${usuario.estado}`}>
                           {nombreEstado(usuario.estado)}

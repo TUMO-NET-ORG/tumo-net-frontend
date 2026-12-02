@@ -5,6 +5,7 @@ import { useAuth } from '../context/useAuth';
 import {
   crearGrupo,
   editarGrupo,
+  editarResponsablesGrupo,
   listarUsuariosDisponibles,
   obtenerGrupo,
 } from '../services/gruposService.js';
@@ -29,6 +30,11 @@ function GestionarGrupo() {
   const [panelActivo, setPanelActivo] = useState(null);
   const [seleccionPendiente, setSeleccionPendiente] = useState([]);
   const [busquedaUsuarios, setBusquedaUsuarios] = useState('');
+  // CU18: en un grupo de turno los integrantes son los usuarios del turno (se
+  // sincronizan solos) y solo se cambian los responsables: pueden serlo los
+  // trabajadores del turno y quienes ya eran responsables.
+  const [esDeTurno, setEsDeTurno] = useState(false);
+  const [candidatosResponsables, setCandidatosResponsables] = useState([]);
 
   useEffect(() => {
     let cancelado = false;
@@ -45,6 +51,11 @@ function GestionarGrupo() {
           setDescripcion(detalle.grupo.descripcion || '');
           setResponsables(detalle.grupo.responsables.map((usuario) => usuario.id));
           setIntegrantes(detalle.grupo.integrantes.map((usuario) => usuario.id));
+          setEsDeTurno(detalle.grupo.tipo === 'turno');
+          setCandidatosResponsables([
+            ...detalle.grupo.responsables,
+            ...detalle.grupo.integrantes.filter((usuario) => usuario.rol !== 'alumno'),
+          ].map((usuario) => usuario.id));
         }
       } catch (err) {
         if (!cancelado) {
@@ -76,7 +87,10 @@ function GestionarGrupo() {
   }
 
   function aceptarSeleccion() {
-    if (panelActivo === 'responsables') {
+    if (panelActivo === 'responsables' && esDeTurno) {
+      // En un grupo de turno los integrantes no se tocan: son los del turno.
+      setResponsables(seleccionPendiente);
+    } else if (panelActivo === 'responsables') {
       // Igual que el backend: si alguien pasa a responsable, deja de ser integrante.
       setResponsables(seleccionPendiente);
       setIntegrantes((actuales) => actuales.filter((usuarioId) => !seleccionPendiente.includes(usuarioId)));
@@ -103,6 +117,9 @@ function GestionarGrupo() {
     const texto = busquedaUsuarios.toLowerCase().trim();
     return usuarios.filter((usuario) => {
       if (panelActivo === 'responsables' && usuario.rol === 'alumno') return false;
+      if (panelActivo === 'responsables' && esDeTurno && !candidatosResponsables.includes(usuario.id)) {
+        return false;
+      }
       if (panelActivo === 'integrantes' && responsables.includes(usuario.id)) return false;
       if (!texto) return true;
       return `${usuario.nombre} ${usuario.apellido} ${usuario.email}`
@@ -122,7 +139,8 @@ function GestionarGrupo() {
     setGuardando(true);
     try {
       const datos = { nombre, descripcion, responsables, integrantes };
-      if (editar) await editarGrupo(id, datos);
+      if (esDeTurno) await editarResponsablesGrupo(id, responsables);
+      else if (editar) await editarGrupo(id, datos);
       else await crearGrupo(datos);
       navigate('/administracion/grupos', { replace: true });
     } catch (err) {
@@ -149,16 +167,20 @@ function GestionarGrupo() {
     <AdminLayout formulario amplio>
       <header className="auth__encabezado">
         <h1 className="auth__titulo">{editar ? 'Editar grupo' : 'Crear grupo'}</h1>
-        <p className="auth__subtitulo">Definí el nombre, responsables e integrantes.</p>
+        <p className="auth__subtitulo">
+          {esDeTurno
+            ? 'Grupo de turno: sus integrantes son los usuarios del turno y se actualizan solos. Solo podés cambiar los responsables.'
+            : 'Definí el nombre, responsables e integrantes.'}
+        </p>
       </header>
       <form className="grupos__formulario" onSubmit={guardar}>
         <label>
           Nombre *
-          <input value={nombre} onChange={(event) => setNombre(event.target.value)} minLength={3} maxLength={100} required />
+          <input value={nombre} onChange={(event) => setNombre(event.target.value)} minLength={3} maxLength={esDeTurno ? 150 : 100} required disabled={esDeTurno} />
         </label>
         <label>
           Turno o taller / descripción
-          <textarea value={descripcion} onChange={(event) => setDescripcion(event.target.value)} maxLength={500} rows={3} />
+          <textarea value={descripcion} onChange={(event) => setDescripcion(event.target.value)} maxLength={500} rows={3} disabled={esDeTurno} />
         </label>
         <div className="grupos__selecciones">
           <section className="grupos__seleccion">
@@ -187,16 +209,20 @@ function GestionarGrupo() {
           </section>
           <section className="grupos__seleccion">
             <h2>Integrantes</h2>
-            <button type="button" className="grupos__selector-boton" onClick={() => abrirPanel('integrantes')}>
-              Definir integrantes
-            </button>
+            {esDeTurno ? (
+              <p className="grupos__nota">Son los usuarios del turno: entran y salen solos al asignarles o sacarles el turno.</p>
+            ) : (
+              <button type="button" className="grupos__selector-boton" onClick={() => abrirPanel('integrantes')}>
+                Definir integrantes
+              </button>
+            )}
             <ul className="grupos__seleccionados">
-              {integrantes.length === 0
-                ? <li>Ningún integrante seleccionado.</li>
-                : integrantes.map((usuarioId) => (
+              {integrantes.filter((usuarioId) => !esDeTurno || !responsables.includes(usuarioId)).length === 0
+                ? <li>{esDeTurno ? 'Todavía no hay usuarios en este turno.' : 'Ningún integrante seleccionado.'}</li>
+                : integrantes.filter((usuarioId) => !esDeTurno || !responsables.includes(usuarioId)).map((usuarioId) => (
                   <li key={usuarioId}>
                     {nombreUsuario(usuarioId)}
-                    <button
+                    {!esDeTurno && <button
                       type="button"
                       className="grupos__quitar"
                       onClick={() => quitarIntegrante(usuarioId)}
@@ -204,7 +230,7 @@ function GestionarGrupo() {
                       title="Quitar"
                     >
                       ×
-                    </button>
+                    </button>}
                   </li>
                 ))}
             </ul>

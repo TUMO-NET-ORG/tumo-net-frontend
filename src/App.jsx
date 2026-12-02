@@ -21,6 +21,8 @@ import AdministrarGrupos from './pages/AdministrarGrupos.jsx';
 import GestionarGrupo from './pages/GestionarGrupo.jsx';
 import AdministrarPalabras from './pages/AdministrarPalabras.jsx';
 import GestionarPalabra from './pages/GestionarPalabra.jsx';
+import AdministrarTurnos from './pages/AdministrarTurnos.jsx';
+import DetalleGrupo from './pages/DetalleGrupo.jsx';
 
 function App() {
   return (
@@ -46,6 +48,9 @@ function App() {
               <Route path="/administracion/grupos" element={<AdministrarGrupos />} />
               <Route path="/administracion/grupos/nuevo" element={<GestionarGrupo />} />
               <Route path="/administracion/grupos/:id/editar" element={<GestionarGrupo />} />
+              <Route path="/administracion/grupos/:id" element={<DetalleGrupo />} />
+              {/* Turnos (CU18): los ven todos los trabajadores; el alta se controla en la pantalla */}
+              <Route path="/administracion/turnos" element={<AdministrarTurnos />} />
             </Route>
 
             <Route element={<RutaSoloAdministradores />}>

@@ -6,7 +6,9 @@ import { crearUsuarioAdministrador } from '../services/usuariosService.js';
 import { MENSAJE_CEDULA, cedulaValida } from '../services/cedula.js';
 import { mensajeDelServidor } from '../services/password.js';
 import { useAuth } from '../context/useAuth';
-import { rolesAsignables } from '../data/roles';
+import { ROLES_ADMINISTRADORES, rolesAsignables } from '../data/roles';
+import SelectorTurnos from '../components/SelectorTurnos.jsx';
+import { useTurnos } from '../hooks/useTurnos';
 
 const FORMULARIO_INICIAL = {
   nombre: '',
@@ -16,6 +18,7 @@ const FORMULARIO_INICIAL = {
   fechaNacimiento: '',
   urlPortfolio: '',
   rol: 'alumno',
+  turnos: [],
 };
 
 function fechaActualLocal() {
@@ -35,6 +38,11 @@ function AltaUsuarioAdministrador() {
   const [error, setError] = useState('');
   const [erroresCampos, setErroresCampos] = useState([]);
   const [cargando, setCargando] = useState(false);
+  const { turnos: turnosDisponibles, error: errorTurnos } = useTurnos();
+  // CU18: un alumno tiene exactamente un turno (lo elige cualquier trabajador);
+  // a un trabajador solo un administrador o superadmin le asigna turnos (cero o más).
+  const esAlumno = form.rol === 'alumno';
+  const puedeAsignarTurnos = esAlumno || ROLES_ADMINISTRADORES.includes(usuarioAutenticado?.rol);
 
   useEffect(() => {
     if (!rolesDisponibles.length) return;
@@ -51,6 +59,11 @@ function AltaUsuarioAdministrador() {
     if (name === 'fechaNacimiento' && value && value > fechaActualLocal()) {
       return;
     }
+    // Al cambiar el rol se vuelven a elegir los turnos (alumno: uno; trabajador: varios).
+    if (name === 'rol') {
+      setForm((actual) => ({ ...actual, rol: value, turnos: [] }));
+      return;
+    }
     setForm((actual) => ({ ...actual, [name]: value }));
   }
 
@@ -60,6 +73,9 @@ function AltaUsuarioAdministrador() {
     }
     if (form.fechaNacimiento && form.fechaNacimiento > fechaActualLocal()) {
       return 'La fecha de nacimiento no puede ser posterior a hoy';
+    }
+    if (esAlumno && form.turnos.length !== 1) {
+      return 'Elegí el turno del alumno';
     }
     return '';
   }
@@ -85,6 +101,7 @@ function AltaUsuarioAdministrador() {
         fechaNacimiento: form.fechaNacimiento || null,
         urlPortfolio: form.urlPortfolio || null,
         rol: form.rol,
+        turnos: puedeAsignarTurnos ? form.turnos : [],
       });
       setCreado(respuesta.usuario);
       setForm(FORMULARIO_INICIAL);
@@ -107,6 +124,8 @@ function AltaUsuarioAdministrador() {
       } else if (err.response.data?.error === 'DATOS_INVALIDOS') {
         setErroresCampos(err.response.data.detalles || []);
         setError(mensajeDelServidor(err) || 'Revisá los datos ingresados');
+      } else if (['TURNO_REQUERIDO', 'UN_SOLO_TURNO', 'TURNOS_INEXISTENTES'].includes(err.response.data?.error)) {
+        setError(err.response.data.mensaje);
       } else {
         setError('No se pudo crear el usuario. Intentá de nuevo.');
       }
@@ -181,7 +200,7 @@ function AltaUsuarioAdministrador() {
         </div>
 
         <Input label="Email *" id="email" name="email" type="email"
-          value={form.email} onChange={handleChange} required />
+          value={form.email} onChange={handleChange} placeholder="tu.email@tumo.world" required />
         {mensajeCampo('email') && <p className="auth__error">{mensajeCampo('email')}</p>}
 
         <div className="auth__campo">
@@ -194,6 +213,25 @@ function AltaUsuarioAdministrador() {
           </select>
           {mensajeCampo('rol') && <p className="auth__error">{mensajeCampo('rol')}</p>}
         </div>
+
+        {puedeAsignarTurnos && (
+          <div className="auth__campo">
+            <label htmlFor="turnos" className="auth__label">
+              {esAlumno ? 'Turno *' : 'Turnos'}
+            </label>
+            <SelectorTurnos
+              turnos={turnosDisponibles}
+              valor={form.turnos}
+              onChange={(seleccion) => setForm((actual) => ({ ...actual, turnos: seleccion }))}
+              multiple={!esAlumno}
+              requerido={esAlumno}
+            />
+            {!esAlumno && (
+              <p className="auth__ayuda">Opcional: podés elegir ninguno, uno o varios.</p>
+            )}
+            {errorTurnos && <p className="auth__error">{errorTurnos}</p>}
+          </div>
+        )}
 
         <Input label="Portfolio" id="urlPortfolio" name="urlPortfolio" type="url"
           placeholder="https://" value={form.urlPortfolio}
