@@ -79,12 +79,14 @@ function AdministrarGrupos() {
       setGrupos((actuales) => actuales.filter((actual) => actual.id !== grupoAEliminar.id));
       setGrupoAEliminar(null);
     } catch (err) {
+      // Se cierra la confirmación para que el error quede a la vista.
+      setGrupoAEliminar(null);
       setError(
         err.response?.data?.error === 'GRUPO_NO_ENCONTRADO'
           ? 'El grupo no existe o ya fue eliminado'
           : err.response?.status === 403
             ? 'No tenés permisos para eliminar este grupo'
-            : 'No se pudo eliminar el grupo',
+            : err.response?.data?.mensaje || 'No se pudo eliminar el grupo',
       );
     } finally {
       setBorrando(null);
@@ -193,15 +195,19 @@ function AdministrarGrupos() {
                           >
                             Ver detalle
                           </button>
-                          <button
-                            type="button"
-                            className="grupos__editar"
-                            onClick={() => navigate(`/administracion/grupos/${grupo.id}/editar`)}
-                          >
-                            Editar
-                          </button>
+                          {/* Editar y eliminar: admin y superadmin en todos; staff y tutor
+                              solo donde son responsables (lo indica el backend). */}
+                          {grupo.puedeGestionar && (
+                            <button
+                              type="button"
+                              className="grupos__editar"
+                              onClick={() => navigate(`/administracion/grupos/${grupo.id}/editar`)}
+                            >
+                              Editar
+                            </button>
+                          )}
                           {/* CU18: los grupos de turno no se pueden eliminar */}
-                          {grupo.tipo !== 'turno' && (
+                          {grupo.puedeGestionar && grupo.tipo !== 'turno' && (
                             <button
                               type="button"
                               className="grupos__eliminar"
