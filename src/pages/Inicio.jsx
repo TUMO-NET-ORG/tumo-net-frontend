@@ -507,7 +507,10 @@ function Inicio() {
         });
       } else {
         setErrorPublicacion(
-          err.response?.data?.mensaje || 'No se pudo crear la publicación',
+          err.response?.data?.mensaje
+            || (publicacionEditando
+              ? 'No se pudo guardar la publicación'
+              : 'No se pudo crear la publicación'),
         );
       }
     } finally {

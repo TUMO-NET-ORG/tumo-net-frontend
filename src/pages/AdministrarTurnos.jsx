@@ -1,9 +1,9 @@
 import { useEffect, useState } from 'react';
-import { Link } from 'react-router-dom';
 import { useAuth } from '../context/useAuth';
 import { crearTurno, listarTurnos } from '../services/turnosService.js';
 import { ROLES_ALTA_TURNOS } from '../data/roles';
 import './AdministrarGrupos.css';
+import AdminLayout from '../components/AdminLayout.jsx';
 import './AdministrarTurnos.css';
 
 const FORMULARIO_INICIAL = { referencia: '', nombre: '' };
@@ -83,84 +83,85 @@ function AdministrarTurnos() {
   }
 
   return (
-    <main className="grupos">
-      <header className="grupos__encabezado">
-        <div>
-          <Link to="/inicio" className="grupos__volver">← Inicio</Link>
-          <h1>Turnos</h1>
-        </div>
-      </header>
+    <AdminLayout>
+      <main className="grupos">
+        <header className="grupos__encabezado">
+          <div>
+            <h1>Turnos</h1>
+          </div>
+        </header>
 
-      {puedeCrear ? (
-        <>
-        <form className="grupos__filtros turnos__alta" onSubmit={handleCrear}>
-          <label>
-            Referencia
-            <input
-              name="referencia"
-              value={form.referencia}
-              onChange={handleChange}
-              placeholder="G1"
-              maxLength={20}
-              required
-            />
-            {mensajeCampo('referencia') && (
-              <p className="turnos__campo-error">{mensajeCampo('referencia')}</p>
-            )}
-          </label>
-          <label>
-            Nombre
-            <input
-              name="nombre"
-              value={form.nombre}
-              onChange={handleChange}
-              placeholder="Martes y jueves de 17 a 19"
-              minLength={3}
-              maxLength={100}
-              required
-            />
-            {mensajeCampo('nombre') && (
-              <p className="turnos__campo-error">{mensajeCampo('nombre')}</p>
-            )}
-          </label>
-          <button type="submit" className="grupos__buscar" disabled={guardando}>
-            {guardando ? 'Creando…' : 'Crear turno'}
-          </button>
-        </form>
-        <p className="turnos__ejemplo">Ejemplo: GX – Dia1 y Dia2 de xx a xxhs.</p>
-        </>
-      ) : (
-        <p className="turnos__aviso">Solo superadmin, administrador o staff pueden crear turnos.</p>
-      )}
+        {puedeCrear ? (
+          <>
+          <form className="grupos__filtros turnos__alta" onSubmit={handleCrear}>
+            <label>
+              Referencia
+              <input
+                name="referencia"
+                value={form.referencia}
+                onChange={handleChange}
+                placeholder="G1"
+                maxLength={20}
+                required
+              />
+              {mensajeCampo('referencia') && (
+                <p className="turnos__campo-error">{mensajeCampo('referencia')}</p>
+              )}
+            </label>
+            <label>
+              Nombre
+              <input
+                name="nombre"
+                value={form.nombre}
+                onChange={handleChange}
+                placeholder="Martes y jueves de 17 a 19"
+                minLength={3}
+                maxLength={100}
+                required
+              />
+              {mensajeCampo('nombre') && (
+                <p className="turnos__campo-error">{mensajeCampo('nombre')}</p>
+              )}
+            </label>
+            <button type="submit" className="grupos__buscar" disabled={guardando}>
+              {guardando ? 'Creando…' : 'Crear turno'}
+            </button>
+          </form>
+          <p className="turnos__ejemplo">Ejemplo: GX – Dia1 y Dia2 de xx a xxhs.</p>
+          </>
+        ) : (
+          <p className="turnos__aviso">Solo superadmin, administrador o staff pueden crear turnos.</p>
+        )}
 
-      {creado && <p className="turnos__exito" role="status">{creado}</p>}
-      {error && <p className="grupos__error" role="alert">{error}</p>}
+        {creado && <p className="turnos__exito" role="status">{creado}</p>}
+        {error && <p className="grupos__error" role="alert">{error}</p>}
 
-      {cargando ? (
-        <p className="grupos__estado">Cargando turnos…</p>
-      ) : errorCarga ? (
-        <p className="grupos__error" role="alert">{errorCarga}</p>
-      ) : turnos.length === 0 ? (
-        <p className="grupos__estado">Todavía no hay turnos.</p>
-      ) : (
-        <div className="grupos__tabla-contenedor">
-          <table className="grupos__tabla">
-            <thead>
-              <tr><th>Referencia</th><th>Nombre</th><th>Alumnos</th></tr>
-            </thead>
-            <tbody>
-              {turnos.map((turno) => (
-                <tr key={turno.id}>
-                  <td data-label="Referencia"><strong>{turno.referencia}</strong></td>
-                  <td data-label="Nombre">{turno.nombre}</td>
-                  <td data-label="Alumnos">{turno.cantidadAlumnos ?? 0}</td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
-      )}
-    </main>
+        {cargando ? (
+          <p className="grupos__estado">Cargando turnos…</p>
+        ) : errorCarga ? (
+          <p className="grupos__error" role="alert">{errorCarga}</p>
+        ) : turnos.length === 0 ? (
+          <p className="grupos__estado">Todavía no hay turnos.</p>
+        ) : (
+          <div className="grupos__tabla-contenedor">
+            <table className="grupos__tabla">
+              <thead>
+                <tr><th>Referencia</th><th>Nombre</th><th>Alumnos</th></tr>
+              </thead>
+              <tbody>
+                {turnos.map((turno) => (
+                  <tr key={turno.id}>
+                    <td data-label="Referencia"><strong>{turno.referencia}</strong></td>
+                    <td data-label="Nombre">{turno.nombre}</td>
+                    <td data-label="Alumnos">{turno.cantidadAlumnos ?? 0}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        )}
+      </main>
+    </AdminLayout>
   );
 }
 
