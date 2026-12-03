@@ -78,7 +78,7 @@ function DetalleGrupo() {
             </h1>
             {grupo?.descripcion && <p>{grupo.descripcion}</p>}
           </div>
-          {grupo && (
+          {grupo?.puedeGestionar && (
             <Link className="grupos__crear" to={`/administracion/grupos/${grupo.id}/editar`}>
               Editar grupo
             </Link>
