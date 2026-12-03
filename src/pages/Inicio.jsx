@@ -8,6 +8,7 @@ import {
 } from '../data/feedEjemplo';
 import {
   crearPublicacion,
+  borrarPermanentementePublicacion,
   darDeBajaPublicacion,
   editarPublicacion,
   listarDisciplinasPublicacion,
@@ -78,8 +79,10 @@ function Publicacion({
   onProximamente,
   onAbrirImagen,
   onEditar,
-  onEliminar,
+  onSolicitarBaja,
+  onBorrarPermanentemente,
   onDenunciar,
+  puedeEliminarPermanentemente,
 }) {
   const [menuAbierto, setMenuAbierto] = useState(false);
   const menuRef = useRef(null);
@@ -122,7 +125,7 @@ function Publicacion({
             <p className="feed__hace">{publicacion.hace}</p>
           </div>
         </div>
-        {!publicacion.eliminada && (
+        {(!publicacion.eliminada || puedeEliminarPermanentemente) && (
           <div className="feed__opciones" ref={menuRef}>
             <button
               type="button"
@@ -135,7 +138,12 @@ function Publicacion({
             </button>
             {menuAbierto && (
               <div className="feed__opciones-menu" role="menu">
-                {esPropia ? (
+                {publicacion.eliminada && puedeEliminarPermanentemente ? (
+                  <button type="button" className="feed__opciones-eliminar" role="menuitem" onClick={() => {
+                    setMenuAbierto(false);
+                    onBorrarPermanentemente(publicacion);
+                  }}>Borrar permanentemente</button>
+                ) : esPropia ? (
                   <>
                     <button type="button" role="menuitem" onClick={() => {
                       setMenuAbierto(false);
@@ -143,7 +151,7 @@ function Publicacion({
                     }}>Editar publicación</button>
                     <button type="button" className="feed__opciones-eliminar" role="menuitem" onClick={() => {
                       setMenuAbierto(false);
-                      onEliminar(publicacion);
+                      onSolicitarBaja(publicacion);
                     }}>Eliminar publicación</button>
                   </>
                 ) : (
@@ -241,6 +249,9 @@ function Inicio() {
   const [imagenesExistentes, setImagenesExistentes] = useState([]);
   const [imagenesEliminar, setImagenesEliminar] = useState([]);
   const [estadoPublicaciones, setEstadoPublicaciones] = useState('activas');
+  const [confirmacionBorrado, setConfirmacionBorrado] = useState(null);
+  const [borrandoPublicacion, setBorrandoPublicacion] = useState(false);
+  const [errorBorrado, setErrorBorrado] = useState('');
   const [guardandoPublicacion, setGuardandoPublicacion] = useState(false);
   const [errorPublicacion, setErrorPublicacion] = useState('');
   // CU04 (RF43): palabras inapropiadas encontradas en el texto de la publicación
@@ -334,6 +345,18 @@ function Inicio() {
     };
   }, [imagenAmpliada]);
 
+  useEffect(() => {
+    if (!confirmacionBorrado || borrandoPublicacion) return undefined;
+    const alPresionar = (event) => {
+      if (event.key === 'Escape') {
+        setConfirmacionBorrado(null);
+        setErrorBorrado('');
+      }
+    };
+    document.addEventListener('keydown', alPresionar);
+    return () => document.removeEventListener('keydown', alPresionar);
+  }, [confirmacionBorrado, borrandoPublicacion]);
+
   const proximamente = () => setAviso('Disponible en los próximos sprints');
 
   const publicaciones = publicacionesApi;
@@ -407,16 +430,44 @@ function Inicio() {
     setPublicacionAbierta(true);
   }
 
-  async function borrarMiPublicacion(publicacion) {
-    const confirmar = window.confirm('¿Querés dar de baja esta publicación? No aparecerá más en el feed.');
-    if (!confirmar) return;
+  function solicitarBajaPublicacion(publicacion) {
+    setErrorBorrado('');
+    setConfirmacionBorrado({ publicacion, tipo: 'baja' });
+  }
 
+  function solicitarBorradoPermanente(publicacion) {
+    setErrorBorrado('');
+    setConfirmacionBorrado({ publicacion, tipo: 'permanente' });
+  }
+
+  async function confirmarBorradoPublicacion() {
+    if (!confirmacionBorrado || borrandoPublicacion) return;
+    const { publicacion, tipo } = confirmacionBorrado;
+    setBorrandoPublicacion(true);
+    setErrorBorrado('');
     try {
-      await darDeBajaPublicacion(publicacion.id);
+      if (tipo === 'permanente') {
+        const resultado = await borrarPermanentementePublicacion(publicacion.id);
+        setAviso(
+          resultado.archivosNoEliminados?.length
+            ? `Publicación borrada; no se pudieron quitar ${resultado.archivosNoEliminados.length} archivo(s)`
+            : 'Publicación borrada permanentemente',
+        );
+      } else {
+        await darDeBajaPublicacion(publicacion.id);
+        setAviso('Publicación dada de baja');
+      }
+      setConfirmacionBorrado(null);
       setRevisionFeed((revision) => revision + 1);
-      setAviso('Publicación dada de baja');
     } catch (error) {
-      setAviso(error.response?.data?.mensaje || 'No se pudo eliminar la publicación');
+      setErrorBorrado(
+        error.response?.data?.mensaje
+          || (tipo === 'permanente'
+            ? 'No se pudo borrar permanentemente la publicación'
+            : 'No se pudo dar de baja la publicación'),
+      );
+    } finally {
+      setBorrandoPublicacion(false);
     }
   }
 
@@ -717,8 +768,10 @@ function Inicio() {
                 onProximamente={proximamente}
                 onAbrirImagen={abrirImagen}
                 onEditar={abrirEdicion}
-                onEliminar={borrarMiPublicacion}
+                onSolicitarBaja={solicitarBajaPublicacion}
+                onBorrarPermanentemente={solicitarBorradoPermanente}
                 onDenunciar={denunciarPublicacion}
+                puedeEliminarPermanentemente={puedeVerPublicacionesDadasDeBaja}
               />
             ))}
           </div>
@@ -790,6 +843,62 @@ function Inicio() {
               style={{ transform: `scale(${zoomImagen})` }}
             />
           </div>
+        </div>
+      )}
+
+      {confirmacionBorrado && (
+        <div
+          className="publicacion__confirmacion-fondo"
+          role="presentation"
+          onMouseDown={(event) => {
+            if (event.target === event.currentTarget && !borrandoPublicacion) {
+              setConfirmacionBorrado(null);
+              setErrorBorrado('');
+            }
+          }}
+        >
+          <section
+            className="publicacion__confirmacion"
+            role="alertdialog"
+            aria-modal="true"
+            aria-labelledby="confirmar-borrado-titulo"
+            aria-describedby="confirmar-borrado-descripcion"
+          >
+            <h2 id="confirmar-borrado-titulo">
+              {confirmacionBorrado.tipo === 'permanente'
+                ? 'Borrar publicación permanentemente'
+                : 'Dar de baja la publicación'}
+            </h2>
+            <p id="confirmar-borrado-descripcion">
+              {confirmacionBorrado.tipo === 'permanente'
+                ? 'Esta acción es irreversible. Se eliminarán la publicación y sus imágenes de forma definitiva.'
+                : 'La publicación dejará de aparecer en el feed, pero se conservará en el historial administrativo.'}
+            </p>
+            {errorBorrado && <p className="publicacion__error" role="alert">{errorBorrado}</p>}
+            <div className="publicacion__confirmacion-acciones">
+              <button
+                type="button"
+                className="publicacion__cancelar"
+                disabled={borrandoPublicacion}
+                onClick={() => {
+                  setConfirmacionBorrado(null);
+                  setErrorBorrado('');
+                }}
+              >
+                Cancelar
+              </button>
+              <button
+                type="button"
+                className="publicacion__confirmar"
+                disabled={borrandoPublicacion}
+                onClick={confirmarBorradoPublicacion}
+              >
+                {borrandoPublicacion
+                  ? 'Eliminando…'
+                  : (confirmacionBorrado.tipo === 'permanente' ? 'Borrar permanentemente' : 'Dar de baja')}
+              </button>
+            </div>
+          </section>
         </div>
       )}
 
