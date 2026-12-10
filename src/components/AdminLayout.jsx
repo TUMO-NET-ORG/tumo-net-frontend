@@ -39,7 +39,7 @@ function AdminLayout({ children, formulario = false, amplio = false }) {
 
   const secciones = [
     esTrabajador(usuario.rol) && { ruta: '/administracion/usuarios', texto: 'Usuarios' },
-    esTrabajador(usuario.rol) && { ruta: '/administracion/grupos', texto: 'Grupos' },
+    { ruta: '/administracion/grupos', texto: 'Grupos' },
     esTrabajador(usuario.rol) && { ruta: '/administracion/turnos', texto: 'Turnos' },
     esAdministrador(usuario.rol) && { ruta: '/administracion/palabras', texto: 'Palabras inapropiadas' },
   ].filter(Boolean);
@@ -57,7 +57,7 @@ function AdminLayout({ children, formulario = false, amplio = false }) {
           <Link to="/inicio" className="admin__logo" aria-label="Ir al inicio">
             TUMO<span>NET</span>
           </Link>
-          <span className="admin__etiqueta">Administración</span>
+          {esTrabajador(usuario.rol) && <span className="admin__etiqueta">Administración</span>}
 
           <div className="admin__cuenta">
             <span className="admin__avatar" aria-hidden="true">{iniciales(nombreCompleto)}</span>

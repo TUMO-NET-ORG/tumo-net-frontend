@@ -6,7 +6,7 @@ import { crearUsuarioAdministrador } from '../services/usuariosService.js';
 import { MENSAJE_CEDULA, cedulaValida } from '../services/cedula.js';
 import { mensajeDelServidor } from '../services/password.js';
 import { useAuth } from '../context/useAuth';
-import { ROLES_ADMINISTRADORES, rolesAsignables } from '../data/roles';
+import { rolesAsignables } from '../data/roles';
 import SelectorTurnos from '../components/SelectorTurnos.jsx';
 import { useTurnos } from '../hooks/useTurnos';
 
@@ -17,7 +17,7 @@ const FORMULARIO_INICIAL = {
   email: '',
   fechaNacimiento: '',
   urlPortfolio: '',
-  rol: 'alumno',
+  rol: 'estudiante',
   turnos: [],
 };
 
@@ -39,17 +39,16 @@ function AltaUsuarioAdministrador() {
   const [erroresCampos, setErroresCampos] = useState([]);
   const [cargando, setCargando] = useState(false);
   const { turnos: turnosDisponibles, error: errorTurnos } = useTurnos();
-  // CU18: un alumno tiene exactamente un turno (lo elige cualquier trabajador);
-  // a un trabajador solo un administrador o superadmin le asigna turnos (cero o más).
-  const esAlumno = form.rol === 'alumno';
-  const puedeAsignarTurnos = esAlumno || ROLES_ADMINISTRADORES.includes(usuarioAutenticado?.rol);
+  // CU18: un estudiante tiene exactamente un turno; los trabajadores no tienen turno.
+  // (Solo superadmin, administrador y tutor pueden crear estudiantes.)
+  const esEstudiante = form.rol === 'estudiante';
 
   useEffect(() => {
     if (!rolesDisponibles.length) return;
     if (!rolesDisponibles.some((rol) => rol.codigo === form.rol)) {
       setForm((actual) => ({
         ...actual,
-        rol: rolesDisponibles.find((rol) => rol.codigo === 'alumno')?.codigo || rolesDisponibles[0].codigo,
+        rol: rolesDisponibles.find((rol) => rol.codigo === 'estudiante')?.codigo || rolesDisponibles[0].codigo,
       }));
     }
   }, [rolesDisponibles, form.rol]);
@@ -59,7 +58,7 @@ function AltaUsuarioAdministrador() {
     if (name === 'fechaNacimiento' && value && value > fechaActualLocal()) {
       return;
     }
-    // Al cambiar el rol se vuelven a elegir los turnos (alumno: uno; trabajador: varios).
+    // Al cambiar el rol se vuelve a elegir el turno (solo los estudiantes tienen).
     if (name === 'rol') {
       setForm((actual) => ({ ...actual, rol: value, turnos: [] }));
       return;
@@ -74,8 +73,8 @@ function AltaUsuarioAdministrador() {
     if (form.fechaNacimiento && form.fechaNacimiento > fechaActualLocal()) {
       return 'La fecha de nacimiento no puede ser posterior a hoy';
     }
-    if (esAlumno && form.turnos.length !== 1) {
-      return 'Elegí el turno del alumno';
+    if (esEstudiante && form.turnos.length !== 1) {
+      return 'Elegí el turno del estudiante';
     }
     return '';
   }
@@ -101,7 +100,7 @@ function AltaUsuarioAdministrador() {
         fechaNacimiento: form.fechaNacimiento || null,
         urlPortfolio: form.urlPortfolio || null,
         rol: form.rol,
-        turnos: puedeAsignarTurnos ? form.turnos : [],
+        turnos: esEstudiante ? form.turnos : [],
       });
       setCreado(respuesta.usuario);
       setForm(FORMULARIO_INICIAL);
@@ -124,7 +123,7 @@ function AltaUsuarioAdministrador() {
       } else if (err.response.data?.error === 'DATOS_INVALIDOS') {
         setErroresCampos(err.response.data.detalles || []);
         setError(mensajeDelServidor(err) || 'Revisá los datos ingresados');
-      } else if (['TURNO_REQUERIDO', 'UN_SOLO_TURNO', 'TURNOS_INEXISTENTES'].includes(err.response.data?.error)) {
+      } else if (['TURNO_REQUERIDO', 'UN_SOLO_TURNO', 'TURNOS_INEXISTENTES', 'TRABAJADOR_SIN_TURNO'].includes(err.response.data?.error)) {
         setError(err.response.data.mensaje);
       } else {
         setError('No se pudo crear el usuario. Intentá de nuevo.');
@@ -214,21 +213,15 @@ function AltaUsuarioAdministrador() {
           {mensajeCampo('rol') && <p className="auth__error">{mensajeCampo('rol')}</p>}
         </div>
 
-        {puedeAsignarTurnos && (
+        {esEstudiante && (
           <div className="auth__campo">
-            <label htmlFor="turnos" className="auth__label">
-              {esAlumno ? 'Turno *' : 'Turnos'}
-            </label>
+            <label htmlFor="turnos" className="auth__label">Turno *</label>
             <SelectorTurnos
               turnos={turnosDisponibles}
               valor={form.turnos}
               onChange={(seleccion) => setForm((actual) => ({ ...actual, turnos: seleccion }))}
-              multiple={!esAlumno}
-              requerido={esAlumno}
+              requerido
             />
-            {!esAlumno && (
-              <p className="auth__ayuda">Opcional: podés elegir ninguno, uno o varios.</p>
-            )}
             {errorTurnos && <p className="auth__error">{errorTurnos}</p>}
           </div>
         )}

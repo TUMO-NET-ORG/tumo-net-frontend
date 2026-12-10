@@ -20,9 +20,10 @@ import './Inicio.css';
 const NOMBRES_ROL = {
   superadmin: 'Superadmin',
   administrador: 'Administrador',
-  alumno: 'Alumno',
   staff: 'Staff',
-  tutor: 'Tutor o líder de taller',
+  tutor: 'Tutor',
+  lider_taller: 'Líder de taller',
+  estudiante: 'Estudiante',
 };
 
 const FILTROS = [['todo', 'Todo'], ...Object.entries(DISCIPLINAS).map(([k, d]) => [k, d.nombre])];
@@ -605,16 +606,15 @@ function Inicio() {
                 </button>
               </>
             )}
-            {esTrabajador(usuario.rol) && (
-              <button
-                type="button"
-                className="feed__nav-item"
-                onClick={() => navigate('/administracion/grupos')}
-              >
-                <Icono nombre="perfil" tamano={22} />
-                Grupos
-              </button>
-            )}
+            {/* Grupos: todos (los estudiantes ven los suyos) */}
+            <button
+              type="button"
+              className="feed__nav-item"
+              onClick={() => navigate('/administracion/grupos')}
+            >
+              <Icono nombre="perfil" tamano={22} />
+              Grupos
+            </button>
             {esAdministrador(usuario.rol) && (
               <button
                 type="button"
@@ -978,14 +978,6 @@ function Inicio() {
                 <button
                   type="button"
                   className="feed__salir"
-                  onClick={() => navigate('/administracion/grupos')}
-                >
-                  <Icono nombre="perfil" tamano={20} />
-                  Grupos
-                </button>
-                <button
-                  type="button"
-                  className="feed__salir"
                   onClick={() => navigate('/administracion/turnos')}
                 >
                   <Icono nombre="reloj" tamano={20} />
@@ -993,6 +985,15 @@ function Inicio() {
                 </button>
               </>
             )}
+            {/* Grupos: todos (los estudiantes ven los suyos) */}
+            <button
+              type="button"
+              className="feed__salir"
+              onClick={() => navigate('/administracion/grupos')}
+            >
+              <Icono nombre="perfil" tamano={20} />
+              Grupos
+            </button>
             {esAdministrador(usuario.rol) && (
               <button
                 type="button"

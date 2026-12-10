@@ -130,7 +130,7 @@ function AdministrarTurnos() {
           <p className="turnos__ejemplo">Ejemplo: GX – Dia1 y Dia2 de xx a xxhs.</p>
           </>
         ) : (
-          <p className="turnos__aviso">Solo superadmin, administrador o staff pueden crear turnos.</p>
+          <p className="turnos__aviso">Solo un superadmin o administrador puede crear turnos.</p>
         )}
 
         {creado && <p className="turnos__exito" role="status">{creado}</p>}
@@ -146,14 +146,14 @@ function AdministrarTurnos() {
           <div className="grupos__tabla-contenedor">
             <table className="grupos__tabla">
               <thead>
-                <tr><th>Referencia</th><th>Nombre</th><th>Alumnos</th></tr>
+                <tr><th>Referencia</th><th>Nombre</th><th>Estudiantes</th></tr>
               </thead>
               <tbody>
                 {turnos.map((turno) => (
                   <tr key={turno.id}>
                     <td data-label="Referencia"><strong>{turno.referencia}</strong></td>
                     <td data-label="Nombre">{turno.nombre}</td>
-                    <td data-label="Alumnos">{turno.cantidadAlumnos ?? 0}</td>
+                    <td data-label="Estudiantes">{turno.cantidadEstudiantes ?? 0}</td>
                   </tr>
                 ))}
               </tbody>

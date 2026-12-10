@@ -1,5 +1,5 @@
-// CU18: elegir turnos. Un alumno tiene exactamente uno (desplegable); un
-// trabajador puede tener ninguno, uno o varios (casillas).
+// CU18: elegir turnos. Un estudiante tiene exactamente uno (desplegable). El modo
+// `multiple` (casillas) queda para usos futuros: los trabajadores no tienen turno.
 // `valor` es siempre un array de ids de turno.
 function etiqueta(turno) {
   return `${turno.referencia} – ${turno.nombre}`;
