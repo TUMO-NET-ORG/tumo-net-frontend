@@ -2,10 +2,15 @@ import { Fragment, useEffect, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { borrarGrupo, listarGrupos, obtenerGrupo } from '../services/gruposService.js';
 import AdminLayout from '../components/AdminLayout.jsx';
+import { useAuth } from '../context/useAuth';
+import { esTrabajador } from '../data/roles';
 import './AdministrarGrupos.css';
 
 function AdministrarGrupos() {
   const navigate = useNavigate();
+  const { usuario } = useAuth();
+  // Los estudiantes ven solo sus grupos (lo filtra el backend) y no crean grupos.
+  const trabajador = esTrabajador(usuario?.rol);
   const [buscar, setBuscar] = useState('');
   const [buscarAplicada, setBuscarAplicada] = useState('');
   const [pagina, setPagina] = useState(1);
@@ -119,12 +124,14 @@ function AdministrarGrupos() {
       <main className="grupos">
         <header className="grupos__encabezado">
           <div>
-            <h1>Grupos</h1>
-            <p>Organizá grupos, responsables e integrantes.</p>
+            <h1>{trabajador ? 'Grupos' : 'Mis grupos'}</h1>
+            <p>{trabajador ? 'Organizá grupos, responsables e integrantes.' : 'Los grupos de los que formás parte.'}</p>
           </div>
-          <Link className="grupos__crear" to="/administracion/grupos/nuevo">
-            Crear grupo
-          </Link>
+          {trabajador && (
+            <Link className="grupos__crear" to="/administracion/grupos/nuevo">
+              Crear grupo
+            </Link>
+          )}
         </header>
 
         <form className="grupos__filtros" onSubmit={buscarGrupos}>

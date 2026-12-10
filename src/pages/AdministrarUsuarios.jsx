@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { listarUsuariosAdministracion } from '../services/usuariosService.js';
 import { useAuth } from '../context/useAuth';
-import { rolIgualOInferior } from '../data/roles';
+import { puedeGestionarUsuario } from '../data/roles';
 import AdminLayout from '../components/AdminLayout.jsx';
 import FiltroTurnos from '../components/FiltroTurnos.jsx';
 import { useTurnos } from '../hooks/useTurnos';
@@ -194,16 +194,15 @@ function AdministrarUsuarios() {
                         </span>
                       </td>
                       <td>
-                        {/* Solo se gestiona a usuarios con rol igual o inferior al propio */}
-                        {rolIgualOInferior(usuario.rol, usuarioAutenticado?.rol) && (
-                          <button
-                            type="button"
-                            className="administracion__editar"
-                            onClick={() => navigate(`/administracion/usuarios/${usuario.id}/editar`)}
-                          >
-                            Editar
-                          </button>
-                        )}
+                        {/* Editar si lo puede gestionar (rol de igual o menor nivel; a los
+                            estudiantes, solo superadmin, admin y tutor). Si no, solo verlo. */}
+                        <button
+                          type="button"
+                          className="administracion__editar"
+                          onClick={() => navigate(`/administracion/usuarios/${usuario.id}/editar`)}
+                        >
+                          {puedeGestionarUsuario(usuarioAutenticado?.rol, usuario.rol) ? 'Editar' : 'Ver'}
+                        </button>
                       </td>
                     </tr>
                   ))}

@@ -44,11 +44,14 @@ function App() {
             <Route path="/cambiar-contrasena" element={<CambiarContrasena />} />
             <Route path="/inicio" element={<Inicio />} />
 
+            {/* Grupos: todos ven el listado y el detalle (los estudiantes, solo sus
+                grupos: lo filtra el backend). Crear y editar, solo los trabajadores. */}
+            <Route path="/administracion/grupos" element={<AdministrarGrupos />} />
+            <Route path="/administracion/grupos/:id" element={<DetalleGrupo />} />
+
             <Route element={<RutaGestionGrupos />}>
-              <Route path="/administracion/grupos" element={<AdministrarGrupos />} />
               <Route path="/administracion/grupos/nuevo" element={<GestionarGrupo />} />
               <Route path="/administracion/grupos/:id/editar" element={<GestionarGrupo />} />
-              <Route path="/administracion/grupos/:id" element={<DetalleGrupo />} />
               {/* Turnos (CU18): los ven todos los trabajadores; el alta se controla en la pantalla */}
               <Route path="/administracion/turnos" element={<AdministrarTurnos />} />
             </Route>

@@ -25,7 +25,7 @@ export function RutaProtegida() {
   return <Outlet />;
 }
 
-// Administración de usuarios: todos los trabajadores (todos menos alumno).
+// Administración de usuarios: todos los trabajadores (todos menos estudiante).
 // Qué puede hacer cada uno sobre cada usuario lo controla el backend.
 export function RutaAdministrador() {
   const { usuario, autenticado, cargando } = useAuth();

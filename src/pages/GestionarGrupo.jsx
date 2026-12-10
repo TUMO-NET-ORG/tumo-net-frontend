@@ -9,6 +9,7 @@ import {
   listarUsuariosDisponibles,
   obtenerGrupo,
 } from '../services/gruposService.js';
+import { ROLES_RESPONSABLES_DE_TURNO } from '../data/roles';
 import './AdministrarGrupos.css';
 
 function GestionarGrupo() {
@@ -30,11 +31,10 @@ function GestionarGrupo() {
   const [panelActivo, setPanelActivo] = useState(null);
   const [seleccionPendiente, setSeleccionPendiente] = useState([]);
   const [busquedaUsuarios, setBusquedaUsuarios] = useState('');
-  // CU18: en un grupo de turno los integrantes son los usuarios del turno (se
-  // sincronizan solos) y solo se cambian los responsables: pueden serlo los
-  // trabajadores del turno y quienes ya eran responsables.
+  // CU18: en un grupo de turno los integrantes son los estudiantes del turno y los
+  // tutores y líderes de taller son responsables automáticos (todo se sincroniza
+  // solo). Un administrador solo puede sumar o sacar responsables extra.
   const [esDeTurno, setEsDeTurno] = useState(false);
-  const [candidatosResponsables, setCandidatosResponsables] = useState([]);
 
   useEffect(() => {
     let cancelado = false;
@@ -52,10 +52,6 @@ function GestionarGrupo() {
           setResponsables(detalle.grupo.responsables.map((usuario) => usuario.id));
           setIntegrantes(detalle.grupo.integrantes.map((usuario) => usuario.id));
           setEsDeTurno(detalle.grupo.tipo === 'turno');
-          setCandidatosResponsables([
-            ...detalle.grupo.responsables,
-            ...detalle.grupo.integrantes.filter((usuario) => usuario.rol !== 'alumno'),
-          ].map((usuario) => usuario.id));
         }
       } catch (err) {
         if (!cancelado) {
@@ -100,6 +96,13 @@ function GestionarGrupo() {
     setPanelActivo(null);
   }
 
+  // Tutores y líderes de taller: responsables automáticos de los grupos de turno.
+  function esResponsableAutomatico(usuarioId) {
+    if (!esDeTurno) return false;
+    const usuario = usuarios.find((actual) => actual.id === usuarioId);
+    return Boolean(usuario && ROLES_RESPONSABLES_DE_TURNO.includes(usuario.rol));
+  }
+
   function quitarResponsable(usuarioId) {
     setResponsables((actuales) => actuales.filter((idUsuario) => idUsuario !== usuarioId));
   }
@@ -116,10 +119,9 @@ function GestionarGrupo() {
   function usuariosVisibles() {
     const texto = busquedaUsuarios.toLowerCase().trim();
     return usuarios.filter((usuario) => {
-      if (panelActivo === 'responsables' && usuario.rol === 'alumno') return false;
-      if (panelActivo === 'responsables' && esDeTurno && !candidatosResponsables.includes(usuario.id)) {
-        return false;
-      }
+      if (panelActivo === 'responsables' && usuario.rol === 'estudiante') return false;
+      // En un grupo de turno, tutores y líderes ya son responsables y no se pueden sacar.
+      if (panelActivo === 'responsables' && esResponsableAutomatico(usuario.id)) return false;
       if (panelActivo === 'integrantes' && responsables.includes(usuario.id)) return false;
       if (!texto) return true;
       return `${usuario.nombre} ${usuario.apellido} ${usuario.email}`
@@ -169,7 +171,7 @@ function GestionarGrupo() {
         <h1 className="auth__titulo">{editar ? 'Editar grupo' : 'Crear grupo'}</h1>
         <p className="auth__subtitulo">
           {esDeTurno
-            ? 'Grupo de turno: sus integrantes son los usuarios del turno y se actualizan solos. Solo podés cambiar los responsables.'
+            ? 'Grupo de turno: los integrantes son los estudiantes del turno y los tutores y líderes de taller son responsables automáticos. Solo podés sumar o sacar responsables extra.'
             : 'Definí el nombre, responsables e integrantes.'}
         </p>
       </header>
@@ -194,15 +196,21 @@ function GestionarGrupo() {
                 : responsables.map((usuarioId) => (
                   <li key={usuarioId}>
                     {nombreUsuario(usuarioId)}
-                    <button
-                      type="button"
-                      className="grupos__quitar"
-                      onClick={() => quitarResponsable(usuarioId)}
-                      aria-label={`Quitar a ${nombreUsuario(usuarioId)} de responsables`}
-                      title="Quitar"
-                    >
-                      ×
-                    </button>
+                    {esResponsableAutomatico(usuarioId) ? (
+                      <small className="grupos__automatico" title="Tutor o líder de taller: responsable de todos los grupos de turno">
+                        automático
+                      </small>
+                    ) : (
+                      <button
+                        type="button"
+                        className="grupos__quitar"
+                        onClick={() => quitarResponsable(usuarioId)}
+                        aria-label={`Quitar a ${nombreUsuario(usuarioId)} de responsables`}
+                        title="Quitar"
+                      >
+                        ×
+                      </button>
+                    )}
                   </li>
                 ))}
             </ul>
@@ -210,7 +218,7 @@ function GestionarGrupo() {
           <section className="grupos__seleccion">
             <h2>Integrantes</h2>
             {esDeTurno ? (
-              <p className="grupos__nota">Son los usuarios del turno: entran y salen solos al asignarles o sacarles el turno.</p>
+              <p className="grupos__nota">Son los estudiantes del turno: entran y salen solos al asignarles o cambiarles el turno.</p>
             ) : (
               <button type="button" className="grupos__selector-boton" onClick={() => abrirPanel('integrantes')}>
                 Definir integrantes
@@ -218,7 +226,7 @@ function GestionarGrupo() {
             )}
             <ul className="grupos__seleccionados">
               {integrantes.filter((usuarioId) => !esDeTurno || !responsables.includes(usuarioId)).length === 0
-                ? <li>{esDeTurno ? 'Todavía no hay usuarios en este turno.' : 'Ningún integrante seleccionado.'}</li>
+                ? <li>{esDeTurno ? 'Todavía no hay estudiantes en este turno.' : 'Ningún integrante seleccionado.'}</li>
                 : integrantes.filter((usuarioId) => !esDeTurno || !responsables.includes(usuarioId)).map((usuarioId) => (
                   <li key={usuarioId}>
                     {nombreUsuario(usuarioId)}

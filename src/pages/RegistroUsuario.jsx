@@ -28,7 +28,7 @@ function Registro() {
     confirmacion: '',
     fechaNacimiento: '',
     urlPortfolio: '',
-    turnos: [], // CU18: el alumno elige exactamente un turno
+    turnos: [], // CU18: el estudiante elige exactamente un turno
     aceptaTerminos: false,
   });
   const { turnos, error: errorTurnos } = useTurnos();

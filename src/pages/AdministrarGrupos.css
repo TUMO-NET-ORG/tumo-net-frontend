@@ -94,3 +94,4 @@
 /* Detalle del grupo. */
 .grupos__email { display: block; color: var(--color-texto-suave); font-size: .85rem; }
 .grupos__responsable { color: var(--color-primario); font-weight: 700; }
+.grupos__automatico { margin-left: 6px; color: var(--color-texto-suave); font-size: .75rem; font-style: italic; }
