@@ -46,3 +46,8 @@ export async function editarPublicacion(id, {
 export async function darDeBajaPublicacion(id) {
   await api.delete(`/api/v1/publicaciones/${id}`);
 }
+
+export async function borrarPermanentementePublicacion(id) {
+  const respuesta = await api.delete(`/api/v1/publicaciones/${id}/permanente`);
+  return respuesta.data;
+}
