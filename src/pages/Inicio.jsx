@@ -12,9 +12,17 @@ import {
   darDeBajaPublicacion,
   editarPublicacion,
   listarDisciplinasPublicacion,
+  listarComentariosPublicacion,
   listarPublicaciones,
+  crearComentarioPublicacion,
+  reaccionarPublicacion,
+  reaccionarComentarioPublicacion,
+  editarComentarioPublicacion,
+  darDeBajaComentarioPublicacion,
+  borrarComentarioPermanentementePublicacion,
 } from '../services/publicacionesService';
 import { esAdministrador, esTrabajador } from '../data/roles';
+import { obtenerReaccion, REACCIONES } from '../data/reacciones';
 import { verificarTexto } from '../services/palabrasService.js';
 import './Inicio.css';
 
@@ -72,29 +80,52 @@ function Comunicado({ className = '' }) {
   );
 }
 
-function Publicacion({
-  publicacion,
+function ComentarioFeed({
+  comentario,
   usuarioId,
-  meGusta,
-  onMeGusta,
-  onProximamente,
-  onAbrirImagen,
-  onEditar,
-  onSolicitarBaja,
-  onBorrarPermanentemente,
-  onDenunciar,
   puedeEliminarPermanentemente,
+  onReaccionar,
+  onEditar,
+  onEliminar,
+  onBorrarPermanentemente,
 }) {
+  const [selectorAbierto, setSelectorAbierto] = useState(false);
+  const [guardando, setGuardando] = useState(false);
+  const [error, setError] = useState('');
   const [menuAbierto, setMenuAbierto] = useState(false);
+  const [editando, setEditando] = useState(false);
+  const [textoEditado, setTextoEditado] = useState(comentario.texto);
+  const [guardandoEdicion, setGuardandoEdicion] = useState(false);
   const menuRef = useRef(null);
-  const esPropia = Number(publicacion.usuario_id) === Number(usuarioId);
-  const disciplina = DISCIPLINAS[publicacion.disciplina] || {
-    nombre: publicacion.disciplina_nombre || publicacion.disciplina,
-    texto: '#62666d',
-  };
-  const color = disciplina.texto;
-  const reacciones = (publicacion.reacciones || 0) + (meGusta ? 1 : 0);
-  const comentarios = publicacion.comentarios || 0;
+  const selectorRef = useRef(null);
+  const autor = `${comentario.autor_nombre} ${comentario.autor_apellido}`.trim();
+  const comentarioActivo = Number(comentario.activo) === 1;
+  const esPropio = Number(comentario.usuario_id) === Number(usuarioId);
+  const puedeEditar = esPropio && Boolean(comentario.puede_editar);
+  const reaccionActiva = comentario.mi_reaccion
+    ? obtenerReaccion(comentario.mi_reaccion)
+    : null;
+  const reacciones = comentario.reacciones || {};
+  const totalReacciones = Object.values(reacciones).reduce(
+    (total, cantidad) => total + Number(cantidad || 0),
+    0,
+  );
+
+  useEffect(() => {
+    if (!selectorAbierto) return undefined;
+    const alHacerClickAfuera = (event) => {
+      if (!selectorRef.current?.contains(event.target)) setSelectorAbierto(false);
+    };
+    const alPresionarEscape = (event) => {
+      if (event.key === 'Escape') setSelectorAbierto(false);
+    };
+    document.addEventListener('pointerdown', alHacerClickAfuera);
+    document.addEventListener('keydown', alPresionarEscape);
+    return () => {
+      document.removeEventListener('pointerdown', alHacerClickAfuera);
+      document.removeEventListener('keydown', alPresionarEscape);
+    };
+  }, [selectorAbierto]);
 
   useEffect(() => {
     if (!menuAbierto) return undefined;
@@ -111,6 +142,386 @@ function Publicacion({
       document.removeEventListener('keydown', alPresionarEscape);
     };
   }, [menuAbierto]);
+
+  async function guardarEdicion(event) {
+    event.preventDefault();
+    const texto = textoEditado.trim();
+    if (!texto || guardandoEdicion) return;
+    setGuardandoEdicion(true);
+    setError('');
+    try {
+      await onEditar(comentario.id, texto);
+      setEditando(false);
+    } catch (errorEdicion) {
+      setError(errorEdicion.response?.data?.mensaje || 'No se pudo editar el comentario');
+    } finally {
+      setGuardandoEdicion(false);
+    }
+  }
+
+  async function eliminarComentario() {
+    setError('');
+    try {
+      await onEliminar(comentario.id);
+    } catch (errorEliminacion) {
+      setError(errorEliminacion.response?.data?.mensaje || 'No se pudo eliminar el comentario');
+    }
+  }
+
+  async function borrarComentarioPermanentemente() {
+    setError('');
+    try {
+      await onBorrarPermanentemente(comentario.id);
+    } catch (errorEliminacion) {
+      setError(errorEliminacion.response?.data?.mensaje || 'No se pudo borrar el comentario');
+    }
+  }
+
+  return (
+    <li className="feed__comentario">
+      <div className="feed__avatar feed__avatar--chico" aria-hidden="true">
+        {iniciales(autor)}
+      </div>
+      <div className="feed__comentario-cuerpo">
+        <div className="feed__comentario-cabecera">
+          <div className="feed__comentario-identidad">
+            <div className="feed__comentario-nombre">
+              <strong>{autor}</strong>
+              {!comentarioActivo && (
+                <span className="feed__comentario-borrado">Borrado lógicamente</span>
+              )}
+              <span className="feed__comentario-fecha">
+                {formatearFecha(comentario.fecha_creacion)}
+                {comentario.fecha_edicion && ' · editado'}
+                {!comentarioActivo && comentario.fecha_eliminacion
+                  && ` · eliminado ${formatearFecha(comentario.fecha_eliminacion)}`}
+              </span>
+            </div>
+          </div>
+          {(esPropio || puedeEliminarPermanentemente) && (
+            <div className="feed__comentario-opciones" ref={menuRef}>
+              <button
+                type="button"
+                className="feed__opciones-boton"
+                aria-label="Opciones del comentario"
+                aria-expanded={menuAbierto}
+                onClick={() => setMenuAbierto((abierto) => !abierto)}
+              >
+                <Icono nombre="opciones" tamano={20} />
+              </button>
+              {menuAbierto && (
+                <div className="feed__opciones-menu" role="menu">
+                  {puedeEditar && (
+                    <button
+                      type="button"
+                      role="menuitem"
+                      onClick={() => {
+                        setTextoEditado(comentario.texto);
+                        setEditando(true);
+                        setMenuAbierto(false);
+                      }}
+                    >
+                      Editar comentario
+                    </button>
+                  )}
+                  {esPropio && !puedeEliminarPermanentemente && (
+                    <button
+                      type="button"
+                      className="feed__opciones-eliminar"
+                      role="menuitem"
+                      onClick={() => {
+                        setMenuAbierto(false);
+                        eliminarComentario();
+                      }}
+                    >
+                      Eliminar comentario
+                    </button>
+                  )}
+                  {puedeEliminarPermanentemente && (
+                    <button
+                      type="button"
+                      className="feed__opciones-eliminar"
+                      role="menuitem"
+                      onClick={() => {
+                        setMenuAbierto(false);
+                        borrarComentarioPermanentemente();
+                      }}
+                    >
+                      Borrar permanentemente
+                    </button>
+                  )}
+                </div>
+              )}
+            </div>
+          )}
+        </div>
+        {editando ? (
+          <form className="feed__comentario-edicion" onSubmit={guardarEdicion}>
+            <textarea
+              className="feed__comentario-input"
+              aria-label="Editar comentario"
+              value={textoEditado}
+              onChange={(event) => setTextoEditado(event.target.value)}
+              maxLength={2000}
+              rows={2}
+              autoFocus
+            />
+            <div className="feed__comentario-edicion-acciones">
+              <button
+                type="button"
+                className="feed__comentario-cancelar"
+                onClick={() => {
+                  setTextoEditado(comentario.texto);
+                  setEditando(false);
+                  setError('');
+                }}
+                disabled={guardandoEdicion}
+              >
+                Cancelar
+              </button>
+              <button
+                type="submit"
+                className="feed__comentario-enviar"
+                disabled={!textoEditado.trim() || guardandoEdicion}
+              >
+                {guardandoEdicion ? 'Guardando…' : 'Guardar'}
+              </button>
+            </div>
+          </form>
+        ) : (
+          <p className="feed__comentario-texto">{comentario.texto}</p>
+        )}
+        {!editando && comentarioActivo && (
+          <div className="feed__reaccion-contenedor feed__reaccion-comentario" ref={selectorRef}>
+            <button
+              type="button"
+              className={`feed__accion ${reaccionActiva ? 'feed__accion--activa' : ''}`}
+              onClick={() => setSelectorAbierto((abierto) => !abierto)}
+              aria-label={reaccionActiva ? `Reaccionaste: ${reaccionActiva.nombre}` : 'Reaccionar al comentario'}
+              aria-expanded={selectorAbierto}
+            >
+              <img
+                className="feed__reaccion-icono"
+                src={reaccionActiva?.imagen || obtenerReaccion('recomendar').imagen}
+                alt=""
+              />
+              {reaccionActiva?.nombre || 'Reaccionar'}
+              {totalReacciones > 0 && (
+                <span className="feed__reaccion-total">{totalReacciones}</span>
+              )}
+            </button>
+            {selectorAbierto && (
+              <div className="feed__reaccion-selector" role="group" aria-label="Elegí una reacción">
+                {REACCIONES.map((reaccion) => (
+                  <button
+                    className={`feed__reaccion-opcion ${comentario.mi_reaccion === reaccion.tipo ? 'feed__reaccion-opcion--activa' : ''}`}
+                    key={reaccion.tipo}
+                    type="button"
+                    disabled={guardando}
+                    aria-pressed={comentario.mi_reaccion === reaccion.tipo}
+                    onClick={async () => {
+                      setError('');
+                      setGuardando(true);
+                      try {
+                        await onReaccionar(comentario.id, reaccion.tipo);
+                        setSelectorAbierto(false);
+                      } catch (errorReaccion) {
+                        setError(
+                          errorReaccion.response?.data?.mensaje || 'No se pudo guardar la reacción',
+                        );
+                      } finally {
+                        setGuardando(false);
+                      }
+                    }}
+                  >
+                    <img src={reaccion.imagen} alt="" />
+                    <span>{reaccion.nombre}</span>
+                  </button>
+                ))}
+              </div>
+            )}
+          </div>
+        )}
+        {error && <p className="feed__comentario-error" role="alert">{error}</p>}
+      </div>
+    </li>
+  );
+}
+
+function Publicacion({
+  publicacion,
+  usuarioId,
+  miReaccion,
+  reacciones,
+  reaccionando,
+  onReaccionar,
+  onComentarioCreado,
+  onComentarioEliminado,
+  onAbrirImagen,
+  onEditar,
+  onSolicitarBaja,
+  onBorrarPermanentemente,
+  onDenunciar,
+  puedeEliminarPermanentemente,
+}) {
+  const [menuAbierto, setMenuAbierto] = useState(false);
+  const [selectorReaccionesAbierto, setSelectorReaccionesAbierto] = useState(false);
+  const [errorReaccion, setErrorReaccion] = useState('');
+  const [guardandoReaccion, setGuardandoReaccion] = useState(false);
+  const [comentariosAbiertos, setComentariosAbiertos] = useState(false);
+  const [comentariosCargados, setComentariosCargados] = useState(false);
+  const [comentariosPublicacion, setComentariosPublicacion] = useState([]);
+  const [cargandoComentarios, setCargandoComentarios] = useState(false);
+  const [errorComentarios, setErrorComentarios] = useState('');
+  const [textoComentario, setTextoComentario] = useState('');
+  const [guardandoComentario, setGuardandoComentario] = useState(false);
+  const menuRef = useRef(null);
+  const reaccionesRef = useRef(null);
+  const esPropia = Number(publicacion.usuario_id) === Number(usuarioId);
+  const disciplina = DISCIPLINAS[publicacion.disciplina] || {
+    nombre: publicacion.disciplina_nombre || publicacion.disciplina,
+    texto: '#62666d',
+  };
+  const color = disciplina.texto;
+  const reaccionActiva = miReaccion ? obtenerReaccion(miReaccion) : null;
+  const totalReacciones = Object.values(reacciones || {}).reduce(
+    (total, cantidad) => total + Number(cantidad || 0),
+    0,
+  );
+  const comentarios = publicacion.comentarios || 0;
+
+  async function cargarComentarios() {
+    if (comentariosCargados || cargandoComentarios) return;
+    setCargandoComentarios(true);
+    setErrorComentarios('');
+    try {
+      const datos = await listarComentariosPublicacion(publicacion.id);
+      setComentariosPublicacion(datos.comentarios);
+      setComentariosCargados(true);
+    } catch (error) {
+      setErrorComentarios(
+        error.response?.data?.mensaje || 'No se pudieron cargar los comentarios',
+      );
+    } finally {
+      setCargandoComentarios(false);
+    }
+  }
+
+  function alternarComentarios() {
+    if (comentariosAbiertos) {
+      setComentariosAbiertos(false);
+      return;
+    }
+
+    setComentariosAbiertos(true);
+    cargarComentarios();
+  }
+
+  async function enviarComentario(event) {
+    event.preventDefault();
+    const texto = textoComentario.trim();
+    if (!texto || guardandoComentario) return;
+
+    setGuardandoComentario(true);
+    setErrorComentarios('');
+    try {
+      const datos = await crearComentarioPublicacion(publicacion.id, texto);
+      setComentariosPublicacion((actuales) => [...actuales, datos.comentario]);
+      setComentariosCargados(true);
+      setTextoComentario('');
+      onComentarioCreado(publicacion.id);
+    } catch (error) {
+      setErrorComentarios(
+        error.response?.data?.mensaje || 'No se pudo guardar el comentario',
+      );
+    } finally {
+      setGuardandoComentario(false);
+    }
+  }
+
+  async function manejarReaccionComentario(comentarioId, tipo) {
+    const datos = await reaccionarComentarioPublicacion(publicacion.id, comentarioId, tipo);
+    setComentariosPublicacion((actuales) => actuales.map((comentario) => {
+      if (comentario.id !== comentarioId) return comentario;
+
+      const conteos = { ...comentario.reacciones };
+      if (comentario.mi_reaccion) {
+        conteos[comentario.mi_reaccion] = Math.max(
+          0,
+          Number(conteos[comentario.mi_reaccion] || 0) - 1,
+        );
+      }
+      if (datos.reaccion) {
+        conteos[datos.reaccion.tipo] = Number(conteos[datos.reaccion.tipo] || 0) + 1;
+      }
+      return {
+        ...comentario,
+        reacciones: conteos,
+        mi_reaccion: datos.reaccion?.tipo || null,
+      };
+    }));
+  }
+
+  async function editarComentario(comentarioId, texto) {
+    const datos = await editarComentarioPublicacion(publicacion.id, comentarioId, texto);
+    setComentariosPublicacion((actuales) => actuales.map((comentario) => (
+      comentario.id === comentarioId
+        ? { ...comentario, ...datos.comentario }
+        : comentario
+    )));
+  }
+
+  async function quitarComentario(comentarioId, borrarPermanentemente = false) {
+    if (borrarPermanentemente) {
+      await borrarComentarioPermanentementePublicacion(publicacion.id, comentarioId);
+    } else {
+      await darDeBajaComentarioPublicacion(publicacion.id, comentarioId);
+    }
+    setComentariosPublicacion((actuales) => actuales.filter(
+      (comentario) => comentario.id !== comentarioId,
+    ));
+    onComentarioEliminado(publicacion.id);
+  }
+
+  function eliminarComentario(comentarioId) {
+    return quitarComentario(comentarioId);
+  }
+
+  function borrarComentarioPermanentemente(comentarioId) {
+    return quitarComentario(comentarioId, true);
+  }
+
+  useEffect(() => {
+    if (!menuAbierto) return undefined;
+    const alHacerClickAfuera = (event) => {
+      if (!menuRef.current?.contains(event.target)) setMenuAbierto(false);
+    };
+    const alPresionarEscape = (event) => {
+      if (event.key === 'Escape') setMenuAbierto(false);
+    };
+    document.addEventListener('pointerdown', alHacerClickAfuera);
+    document.addEventListener('keydown', alPresionarEscape);
+    return () => {
+      document.removeEventListener('pointerdown', alHacerClickAfuera);
+      document.removeEventListener('keydown', alPresionarEscape);
+    };
+  }, [menuAbierto]);
+
+  useEffect(() => {
+    if (!selectorReaccionesAbierto) return undefined;
+    const alHacerClickAfuera = (event) => {
+      if (!reaccionesRef.current?.contains(event.target)) setSelectorReaccionesAbierto(false);
+    };
+    const alPresionarEscape = (event) => {
+      if (event.key === 'Escape') setSelectorReaccionesAbierto(false);
+    };
+    document.addEventListener('pointerdown', alHacerClickAfuera);
+    document.addEventListener('keydown', alPresionarEscape);
+    return () => {
+      document.removeEventListener('pointerdown', alHacerClickAfuera);
+      document.removeEventListener('keydown', alPresionarEscape);
+    };
+  }, [selectorReaccionesAbierto]);
 
   return (
     <article className="feed__tarjeta">
@@ -207,21 +618,122 @@ function Publicacion({
 
       {!publicacion.eliminada && (
         <footer className="feed__acciones">
+          <div className="feed__reaccion-contenedor" ref={reaccionesRef}>
+            <button
+              type="button"
+              className={`feed__accion ${reaccionActiva ? 'feed__accion--activa' : ''}`}
+              onClick={() => setSelectorReaccionesAbierto((abierto) => !abierto)}
+              aria-expanded={selectorReaccionesAbierto}
+              aria-label={reaccionActiva ? `Reaccionaste: ${reaccionActiva.nombre}` : 'Reaccionar'}
+            >
+              <img
+                className="feed__reaccion-icono"
+                src={reaccionActiva?.imagen || obtenerReaccion('recomendar').imagen}
+                alt=""
+              />
+              {reaccionActiva?.nombre || 'Recomendar'}
+              {totalReacciones > 0 && (
+                <span className="feed__reaccion-total">{totalReacciones}</span>
+              )}
+            </button>
+            {selectorReaccionesAbierto && (
+              <div className="feed__reaccion-selector" role="group" aria-label="Elegí una reacción">
+                {REACCIONES.map((reaccion) => (
+                  <button
+                    className={`feed__reaccion-opcion ${miReaccion === reaccion.tipo ? 'feed__reaccion-opcion--activa' : ''}`}
+                    key={reaccion.tipo}
+                    type="button"
+                    disabled={guardandoReaccion || reaccionando}
+                    aria-pressed={miReaccion === reaccion.tipo}
+                    onClick={async () => {
+                      setErrorReaccion('');
+                      setGuardandoReaccion(true);
+                      try {
+                        await onReaccionar(publicacion.id, reaccion.tipo);
+                        setSelectorReaccionesAbierto(false);
+                      } catch (error) {
+                        setErrorReaccion(
+                          error.response?.data?.mensaje || 'No se pudo guardar la reacción',
+                        );
+                      } finally {
+                        setGuardandoReaccion(false);
+                      }
+                    }}
+                  >
+                    <img src={reaccion.imagen} alt="" />
+                    <span>{reaccion.nombre}</span>
+                  </button>
+                ))}
+              </div>
+            )}
+          </div>
           <button
             type="button"
-            className={`feed__accion ${meGusta ? 'feed__accion--activa' : ''}`}
-            onClick={onMeGusta}
-            aria-pressed={meGusta}
+            className="feed__accion"
+            onClick={alternarComentarios}
+            aria-expanded={comentariosAbiertos}
           >
-            <Icono nombre="corazon" relleno={meGusta} tamano={22} />
-            {reacciones} reacciones
-          </button>
-          <button type="button" className="feed__accion" onClick={onProximamente}>
             <Icono nombre="comentario" tamano={22} />
-            {comentarios}
-            <span className="sr-only"> comentarios</span>
+            {comentarios} comentarios
           </button>
         </footer>
+      )}
+      {errorReaccion && <p className="feed__comentario-error" role="alert">{errorReaccion}</p>}
+
+      {comentariosAbiertos && !publicacion.eliminada && (
+        <section className="feed__comentarios" aria-label="Comentarios de la publicación">
+          {cargandoComentarios && <p className="feed__pie">Cargando comentarios…</p>}
+          {errorComentarios && <p className="feed__comentario-error" role="alert">{errorComentarios}</p>}
+          {!cargandoComentarios && comentariosCargados && (
+            comentariosPublicacion.length > 0 ? (
+              <ul className="feed__comentarios-lista">
+                {comentariosPublicacion.map((comentario) => (
+                  <ComentarioFeed
+                    comentario={comentario}
+                    key={comentario.id}
+                    usuarioId={usuarioId}
+                    puedeEliminarPermanentemente={puedeEliminarPermanentemente}
+                    onReaccionar={manejarReaccionComentario}
+                    onEditar={editarComentario}
+                    onEliminar={eliminarComentario}
+                    onBorrarPermanentemente={borrarComentarioPermanentemente}
+                  />
+                ))}
+              </ul>
+            ) : !errorComentarios && (
+              <p className="feed__pie">Todavía no hay comentarios. Sé el primero.</p>
+            )
+          )}
+          {errorComentarios && !comentariosCargados && (
+            <button
+              type="button"
+              className="feed__comentario-reintentar"
+              onClick={cargarComentarios}
+            >
+              Reintentar
+            </button>
+          )}
+          {comentariosCargados && (
+            <form className="feed__comentario-form" onSubmit={enviarComentario}>
+              <textarea
+                className="feed__comentario-input"
+                aria-label="Escribí un comentario"
+                placeholder="Escribí un comentario…"
+                value={textoComentario}
+                onChange={(event) => setTextoComentario(event.target.value)}
+                maxLength={2000}
+                rows={2}
+              />
+              <button
+                type="submit"
+                className="feed__comentario-enviar"
+                disabled={!textoComentario.trim() || guardandoComentario}
+              >
+                {guardandoComentario ? 'Enviando…' : 'Comentar'}
+              </button>
+            </form>
+          )}
+        </section>
       )}
     </article>
   );
@@ -236,7 +748,7 @@ function Inicio() {
   const navigate = useNavigate();
   const puedeVerPublicacionesDadasDeBaja = esAdministrador(usuario.rol);
   const [filtro, setFiltro] = useState('todo');
-  const [meGusta, setMeGusta] = useState({});
+  const [reaccionesEnCurso, setReaccionesEnCurso] = useState({});
   const [perfilAbierto, setPerfilAbierto] = useState(false);
   const [aviso, setAviso] = useState('');
   const [saliendo, setSaliendo] = useState(false);
@@ -306,8 +818,9 @@ function Inicio() {
             imagenes: publicacion.imagenes,
             eliminada: publicacion.fecha_eliminacion !== null,
             fecha_eliminacion: publicacion.fecha_eliminacion,
-            reacciones: 0,
-            comentarios: 0,
+            reacciones: publicacion.reacciones || {},
+            miReaccion: publicacion.mi_reaccion || null,
+            comentarios: Number(publicacion.cantidad_comentarios) || 0,
           })));
         }
       })
@@ -358,9 +871,49 @@ function Inicio() {
     return () => document.removeEventListener('keydown', alPresionar);
   }, [confirmacionBorrado, borrandoPublicacion]);
 
+  const publicaciones = publicacionesApi;
+
   const proximamente = () => setAviso('Disponible en los próximos sprints');
 
-  const publicaciones = publicacionesApi;
+  function registrarComentario(publicacionId) {
+    setPublicacionesApi((actuales) => actuales.map((publicacion) => (
+      publicacion.id === publicacionId
+        ? { ...publicacion, comentarios: publicacion.comentarios + 1 }
+        : publicacion
+    )));
+  }
+
+  function registrarComentarioEliminado(publicacionId) {
+    setPublicacionesApi((actuales) => actuales.map((publicacion) => (
+      publicacion.id === publicacionId
+        ? { ...publicacion, comentarios: Math.max(0, publicacion.comentarios - 1) }
+        : publicacion
+    )));
+  }
+
+  async function guardarReaccion(publicacionId, tipo) {
+    setReaccionesEnCurso((actuales) => ({ ...actuales, [publicacionId]: true }));
+    try {
+      const datos = await reaccionarPublicacion(publicacionId, tipo);
+      setPublicacionesApi((actuales) => actuales.map((publicacion) => {
+        if (publicacion.id !== publicacionId) return publicacion;
+
+        const conteos = { ...publicacion.reacciones };
+        if (publicacion.miReaccion) {
+          conteos[publicacion.miReaccion] = Math.max(
+            0,
+            Number(conteos[publicacion.miReaccion] || 0) - 1,
+          );
+        }
+        if (datos.reaccion) {
+          conteos[datos.reaccion.tipo] = Number(conteos[datos.reaccion.tipo] || 0) + 1;
+        }
+        return { ...publicacion, reacciones: conteos, miReaccion: datos.reaccion?.tipo || null };
+      }));
+    } finally {
+      setReaccionesEnCurso((actuales) => ({ ...actuales, [publicacionId]: false }));
+    }
+  }
 
   const nombreCompleto = `${usuario.nombre} ${usuario.apellido || ''}`.trim();
   const rol = NOMBRES_ROL[usuario.rol] || usuario.rol;
@@ -763,9 +1316,12 @@ function Inicio() {
                 key={p.id}
                 publicacion={p}
                 usuarioId={usuario.id}
-                meGusta={Boolean(meGusta[p.id])}
-                onMeGusta={() => setMeGusta((prev) => ({ ...prev, [p.id]: !prev[p.id] }))}
-                onProximamente={proximamente}
+                miReaccion={p.miReaccion}
+                reacciones={p.reacciones}
+                onReaccionar={guardarReaccion}
+                reaccionando={Boolean(reaccionesEnCurso[p.id])}
+                onComentarioCreado={registrarComentario}
+                onComentarioEliminado={registrarComentarioEliminado}
                 onAbrirImagen={abrirImagen}
                 onEditar={abrirEdicion}
                 onSolicitarBaja={solicitarBajaPublicacion}

@@ -564,9 +564,84 @@
 
 .feed__acciones {
   display: flex;
+  align-items: center;
   gap: 24px;
   padding-top: 12px;
   border-top: 1px solid var(--color-borde);
+}
+
+.feed__reaccion-contenedor {
+  position: relative;
+}
+
+.feed__reaccion-comentario {
+  margin-top: 6px;
+  z-index: 5;
+}
+
+.feed__reaccion-icono {
+  width: 24px;
+  height: 24px;
+  object-fit: contain;
+}
+
+.feed__reaccion-total {
+  color: var(--color-texto-suave);
+  font-size: 0.88rem;
+}
+
+.feed__reaccion-selector {
+  position: absolute;
+  bottom: calc(100% + 10px);
+  left: 0;
+  z-index: 4;
+  display: flex;
+  gap: 6px;
+  max-width: calc(100vw - 48px);
+  padding: 8px;
+  overflow-x: auto;
+  border: 1px solid var(--color-borde);
+  border-radius: 16px;
+  background: var(--color-fondo);
+  box-shadow: 0 8px 24px rgba(47, 52, 59, 0.16);
+}
+
+.feed__reaccion-opcion {
+  display: flex;
+  flex: none;
+  flex-direction: column;
+  align-items: center;
+  gap: 5px;
+  min-width: 70px;
+  padding: 8px 6px;
+  border: 1px solid transparent;
+  border-radius: 12px;
+  background: transparent;
+  color: var(--color-texto);
+  font: inherit;
+  font-size: 0.75rem;
+  cursor: pointer;
+}
+
+.feed__reaccion-opcion img {
+  width: 36px;
+  height: 36px;
+  transition: transform 0.15s ease;
+}
+
+.feed__reaccion-opcion:hover img {
+  transform: translateY(-4px) scale(1.12);
+}
+
+.feed__reaccion-opcion:hover,
+.feed__reaccion-opcion--activa {
+  border-color: var(--color-borde);
+  background: var(--color-superficie);
+}
+
+.feed__reaccion-opcion:disabled {
+  opacity: 0.6;
+  cursor: wait;
 }
 
 .feed__accion {
@@ -587,7 +662,7 @@
 
 .feed__accion--activa,
 .feed__accion--activa:hover {
-  color: var(--color-error);
+  color: var(--color-primario);
 }
 
 .feed__pie {
@@ -595,6 +670,155 @@
   text-align: center;
   color: var(--color-texto-suave);
   font-size: 0.9rem;
+}
+
+.feed__comentarios {
+  position: relative;
+  z-index: 1;
+  margin-top: 12px;
+  padding-top: 14px;
+  border-top: 1px solid var(--color-borde);
+}
+
+.feed__comentarios-lista {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  margin: 0 0 16px;
+  padding: 0;
+  list-style: none;
+}
+
+.feed__comentario {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+}
+
+.feed__comentario-cuerpo {
+  flex: 1;
+  min-width: 0;
+}
+
+.feed__comentario-cabecera {
+  position: relative;
+  padding-right: 32px;
+  margin: 0 0 4px;
+}
+
+.feed__comentario-identidad {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 3px;
+}
+
+.feed__comentario-opciones {
+  position: absolute;
+  top: -6px;
+  right: -8px;
+}
+
+.feed__comentario-opciones .feed__opciones-menu {
+  top: 34px;
+}
+
+.feed__comentario-fecha {
+  color: var(--color-texto-suave);
+  font-size: 0.82rem;
+}
+
+.feed__comentario-nombre {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.feed__comentario-borrado {
+  padding: 2px 8px;
+  border-radius: 999px;
+  background: var(--color-superficie);
+  color: var(--color-texto-suave);
+  font-size: 0.78rem;
+  font-weight: 600;
+}
+
+.feed__comentario-texto {
+  margin: 0;
+  line-height: 1.45;
+  overflow-wrap: anywhere;
+}
+
+.feed__comentario-form {
+  display: flex;
+  align-items: flex-end;
+  gap: 10px;
+}
+
+.feed__comentario-edicion {
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  width: 100%;
+  gap: 8px;
+}
+
+.feed__comentario-edicion .feed__comentario-input {
+  box-sizing: border-box;
+  width: 100%;
+}
+
+.feed__comentario-edicion-acciones {
+  display: flex;
+  justify-content: flex-end;
+  gap: 8px;
+}
+
+.feed__comentario-cancelar {
+  padding: 10px 14px;
+  border: 1px solid var(--color-borde);
+  border-radius: 10px;
+  background: var(--color-fondo);
+  color: var(--color-texto);
+  font: inherit;
+  cursor: pointer;
+}
+
+.feed__comentario-input {
+  flex: 1;
+  min-width: 0;
+  min-height: 42px;
+  max-height: 160px;
+  padding: 10px 12px;
+  border: 1px solid var(--color-borde);
+  border-radius: 12px;
+  background: var(--color-fondo);
+  color: var(--color-texto);
+  font: inherit;
+  resize: vertical;
+}
+
+.feed__comentario-enviar,
+.feed__comentario-reintentar {
+  padding: 10px 14px;
+  border: none;
+  border-radius: 10px;
+  background: var(--color-primario);
+  color: #fff;
+  font: inherit;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.feed__comentario-enviar:disabled {
+  opacity: 0.55;
+  cursor: not-allowed;
+}
+
+.feed__comentario-error {
+  margin: 0 0 12px;
+  color: var(--color-error);
 }
 
 /* ---- Aviso temporal ---- */
@@ -937,6 +1161,7 @@
 
 .publicacion__formulario label {
   margin-top: 6px;
+  z-index: 5;
   font-weight: 700;
 }
 
