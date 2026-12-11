@@ -10,6 +10,47 @@ export async function listarPublicaciones(params = {}) {
   return respuesta.data;
 }
 
+export async function listarComentariosPublicacion(publicacionId) {
+  const respuesta = await api.get(`/api/v1/publicaciones/${publicacionId}/comentarios`);
+  return respuesta.data;
+}
+
+export async function crearComentarioPublicacion(publicacionId, texto) {
+  const respuesta = await api.post(`/api/v1/publicaciones/${publicacionId}/comentarios`, { texto });
+  return respuesta.data;
+}
+
+export async function reaccionarPublicacion(publicacionId, tipo) {
+  const respuesta = await api.post(`/api/v1/publicaciones/${publicacionId}/reacciones`, { tipo });
+  return respuesta.data;
+}
+
+export async function reaccionarComentarioPublicacion(publicacionId, comentarioId, tipo) {
+  const respuesta = await api.post(
+    `/api/v1/publicaciones/${publicacionId}/comentarios/${comentarioId}/reacciones`,
+    { tipo },
+  );
+  return respuesta.data;
+}
+
+export async function editarComentarioPublicacion(publicacionId, comentarioId, texto) {
+  const respuesta = await api.put(
+    `/api/v1/publicaciones/${publicacionId}/comentarios/${comentarioId}`,
+    { texto },
+  );
+  return respuesta.data;
+}
+
+export async function darDeBajaComentarioPublicacion(publicacionId, comentarioId) {
+  await api.delete(`/api/v1/publicaciones/${publicacionId}/comentarios/${comentarioId}`);
+}
+
+export async function borrarComentarioPermanentementePublicacion(publicacionId, comentarioId) {
+  await api.delete(
+    `/api/v1/publicaciones/${publicacionId}/comentarios/${comentarioId}/permanente`,
+  );
+}
+
 export async function crearPublicacion({ texto, enlaceUrl, disciplinaId, imagenes }) {
   const formData = new FormData();
   formData.append('texto', texto);
