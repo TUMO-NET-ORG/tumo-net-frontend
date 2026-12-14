@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useState } from 'react';
 import { Link } from 'react-router-dom';
 import AdminLayout from '../components/AdminLayout.jsx';
 import Input from '../components/Input.jsx';
@@ -41,17 +41,12 @@ function AltaUsuarioAdministrador() {
   const { turnos: turnosDisponibles, error: errorTurnos } = useTurnos();
   // CU18: un estudiante tiene exactamente un turno; los trabajadores no tienen turno.
   // (Solo superadmin, administrador y tutor pueden crear estudiantes.)
-  const esEstudiante = form.rol === 'estudiante';
-
-  useEffect(() => {
-    if (!rolesDisponibles.length) return;
-    if (!rolesDisponibles.some((rol) => rol.codigo === form.rol)) {
-      setForm((actual) => ({
-        ...actual,
-        rol: rolesDisponibles.find((rol) => rol.codigo === 'estudiante')?.codigo || rolesDisponibles[0].codigo,
-      }));
-    }
-  }, [rolesDisponibles, form.rol]);
+  // Si el rol del formulario no está entre los que puede asignar, se usa el primero disponible.
+  const rolElegido = !rolesDisponibles.length
+    || rolesDisponibles.some((rol) => rol.codigo === form.rol)
+    ? form.rol
+    : rolesDisponibles[0].codigo;
+  const esEstudiante = rolElegido === 'estudiante';
 
   function handleChange(event) {
     const { name, value } = event.target;
@@ -99,7 +94,7 @@ function AltaUsuarioAdministrador() {
         email: form.email,
         fechaNacimiento: form.fechaNacimiento || null,
         urlPortfolio: form.urlPortfolio || null,
-        rol: form.rol,
+        rol: rolElegido,
         turnos: esEstudiante ? form.turnos : [],
       });
       setCreado(respuesta.usuario);
@@ -205,7 +200,7 @@ function AltaUsuarioAdministrador() {
         <div className="auth__campo">
           <label htmlFor="rol" className="auth__label">Rol *</label>
           <select id="rol" name="rol" className="auth__select"
-            value={form.rol} onChange={handleChange} required>
+            value={rolElegido} onChange={handleChange} required>
             {rolesDisponibles.map((rolCatalogo) => (
               <option key={rolCatalogo.codigo} value={rolCatalogo.codigo}>{rolCatalogo.nombre}</option>
             ))}
