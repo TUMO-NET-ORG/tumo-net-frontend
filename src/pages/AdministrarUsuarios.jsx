@@ -1,8 +1,8 @@
 import { useEffect, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
-import { listarUsuariosAdministracion } from '../services/usuariosService.js';
+import { exportarUsuarios, listarUsuariosAdministracion } from '../services/usuariosService.js';
 import { useAuth } from '../context/useAuth';
-import { puedeGestionarUsuario } from '../data/roles';
+import { esAdministrador, puedeGestionarUsuario } from '../data/roles';
 import AdminLayout from '../components/AdminLayout.jsx';
 import ChipsFiltros from '../components/ChipsFiltros.jsx';
 import FiltroTurnos from '../components/FiltroTurnos.jsx';
@@ -31,6 +31,9 @@ function AdministrarUsuarios() {
   });
   const [cargando, setCargando] = useState(true);
   const [error, setError] = useState('');
+  const [confirmarExportacion, setConfirmarExportacion] = useState(false);
+  const [exportando, setExportando] = useState(false);
+  const [errorExportacion, setErrorExportacion] = useState('');
 
   function nombreEstado(codigo) {
     return estados.find((estadoCatalogo) => estadoCatalogo.codigo === codigo)?.nombre || codigo;
@@ -121,6 +124,31 @@ function AdministrarUsuarios() {
     setTurnosFiltro([]);
   }
 
+  // Exporta todos los usuarios que cumplen los filtros, no solo los de esta página.
+  async function exportar() {
+    setErrorExportacion('');
+    setExportando(true);
+    try {
+      await exportarUsuarios({
+        ...(busquedaAplicada ? { busqueda: busquedaAplicada } : {}),
+        ...(rol ? { rol } : {}),
+        ...(estado ? { estado } : {}),
+        ...(turnosFiltro.length ? { turnos: turnosFiltro.join(',') } : {}),
+      });
+    } catch (err) {
+      setErrorExportacion(
+        err.response?.status === 429
+          ? 'Llegaste al máximo de exportaciones por hora. Intentá nuevamente más tarde.'
+          : err.response?.status === 403
+            ? 'No tenés permisos para exportar usuarios'
+            : 'No se pudo exportar el listado',
+      );
+    } finally {
+      setConfirmarExportacion(false);
+      setExportando(false);
+    }
+  }
+
   function quitarBusqueda() {
     setPagina(1);
     setBusqueda('');
@@ -146,9 +174,21 @@ function AdministrarUsuarios() {
             <h1>Usuarios</h1>
             <p>Administración individual de cuentas.</p>
           </div>
-          <Link className="administracion__crear" to="/administracion/usuarios/nuevo">
-            Crear usuario
-          </Link>
+          <div className="administracion__botones">
+            {esAdministrador(usuarioAutenticado?.rol) && (
+              <button
+                type="button"
+                className="administracion__exportar"
+                onClick={() => setConfirmarExportacion(true)}
+                disabled={cargando || Boolean(error) || paginacion.total === 0}
+              >
+                Exportar CSV
+              </button>
+            )}
+            <Link className="administracion__crear" to="/administracion/usuarios/nuevo">
+              Crear usuario
+            </Link>
+          </div>
         </header>
 
         <form className="administracion__filtros" onSubmit={buscar}>
@@ -185,6 +225,7 @@ function AdministrarUsuarios() {
 
         <ChipsFiltros chips={chips} onLimpiar={limpiarFiltros} />
 
+        {errorExportacion && <p className="administracion__error" role="alert">{errorExportacion}</p>}
         {error && <p className="administracion__error" role="alert">{error}</p>}
 
         {cargando ? (
@@ -210,7 +251,6 @@ function AdministrarUsuarios() {
                     <tr key={usuario.id}>
                       <td data-label="Usuario">
                         <strong>{usuario.nombre} {usuario.apellido}</strong>
-                        <small>{usuario.documento}</small>
                       </td>
                       <td data-label="Email">{usuario.email}</td>
                       <td data-label="Rol">{nombreRol(usuario.rol)}</td>
@@ -262,6 +302,27 @@ function AdministrarUsuarios() {
               </div>
             </footer>
           </>
+        )}
+
+        {confirmarExportacion && (
+          <div className="administracion__modal-fondo" role="presentation">
+            <section className="administracion__modal" role="dialog" aria-modal="true" aria-labelledby="exportar-titulo">
+              <h2 id="exportar-titulo">Exportar usuarios</h2>
+              <p>
+                Vas a descargar {paginacion.total === 1 ? '1 usuario' : `${paginacion.total} usuarios`}
+                {chips.length > 0 ? ', según los filtros activos.' : '.'}
+              </p>
+              <p>El archivo contiene datos personales: guardalo en un lugar seguro, no lo compartas y borralo cuando no lo necesites.</p>
+              <div className="administracion__modal-acciones">
+                <button type="button" className="administracion__modal-cancelar" onClick={() => setConfirmarExportacion(false)} disabled={exportando}>
+                  Cancelar
+                </button>
+                <button type="button" className="administracion__modal-confirmar" onClick={exportar} disabled={exportando}>
+                  {exportando ? 'Exportando…' : 'Descargar'}
+                </button>
+              </div>
+            </section>
+          </div>
         )}
       </main>
     </AdminLayout>

@@ -62,3 +62,16 @@ export async function listarTodosLosUsuarios(filtros = {}) {
   );
   return paginas.flatMap((pagina) => pagina.usuarios);
 }
+
+// Descarga un CSV con los usuarios que cumplen los filtros del listado (solo
+// administrador y superadmin).
+export async function exportarUsuarios(filtros = {}) {
+  const respuesta = await api.get('/api/v1/usuarios/exportar', { params: filtros, responseType: 'blob' });
+  const url = URL.createObjectURL(respuesta.data);
+  const enlace = document.createElement('a');
+  enlace.href = url;
+  enlace.download = `usuarios-${new Date().toLocaleDateString('sv-SE')}.csv`; // AAAA-MM-DD
+  enlace.click();
+  // El navegador necesita un momento para empezar la descarga.
+  setTimeout(() => URL.revokeObjectURL(url), 1000);
+}

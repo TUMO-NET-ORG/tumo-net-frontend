@@ -31,6 +31,7 @@
 }
 
 .administracion__crear,
+.administracion__exportar,
 .administracion__buscar,
 .administracion__editar,
 .administracion__paginacion button {
@@ -47,6 +48,25 @@
   color: #fff;
   text-decoration: none;
   white-space: nowrap;
+}
+
+.administracion__botones {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: 10px;
+}
+
+.administracion__exportar {
+  padding: 12px 16px;
+  background: #f3e6f3;
+  color: var(--color-primario);
+  white-space: nowrap;
+}
+
+.administracion__exportar:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
 }
 
 .administracion__filtros {
