@@ -1,4 +1,5 @@
 import api from './api';
+import { pedirTodasLasPaginas } from '../utils/pedirTodasLasPaginas';
 
 export async function listarGrupos(params = {}) {
   const respuesta = await api.get('/api/v1/grupos', { params });
@@ -37,8 +38,12 @@ export async function editarResponsablesGrupo(id, responsables) {
   return respuesta.data;
 }
 
-// Pantalla de detalle: { grupo, personas, paginacion }. params: { pagina, limite, buscar }.
-export async function listarPersonasGrupo(id, params = {}) {
-  const respuesta = await api.get(`/api/v1/grupos/${id}/personas`, { params });
-  return respuesta.data;
+// Pantalla de detalle: { grupo, personas }, con todas las personas del grupo
+// (primero los responsables).
+export async function listarPersonasGrupo(id) {
+  const paginas = await pedirTodasLasPaginas(async (pagina) => {
+    const respuesta = await api.get(`/api/v1/grupos/${id}/personas`, { params: { pagina, limite: 100 } });
+    return respuesta.data;
+  });
+  return { grupo: paginas[0].grupo, personas: paginas.flatMap((pagina) => pagina.personas) };
 }

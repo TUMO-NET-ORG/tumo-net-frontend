@@ -1,4 +1,5 @@
 import api from './api';
+import { pedirTodasLasPaginas } from '../utils/pedirTodasLasPaginas';
 
 export async function registrar(datos) {
   const respuesta = await api.post('/api/v1/usuarios/alta', datos);
@@ -51,4 +52,13 @@ export function verificarCodigo(email, codigo) {
 
 export function reenviarCodigo(email) {
   return api.post('/api/v1/auth/resend-verification', { email });
+}
+
+// Todos los usuarios que cumplen los filtros (por defecto, todos menos los dados de
+// baja), con su rol y las referencias de sus turnos.
+export async function listarTodosLosUsuarios(filtros = {}) {
+  const paginas = await pedirTodasLasPaginas(
+    (pagina) => listarUsuariosAdministracion({ ...filtros, pagina, tamanioPagina: 100 }),
+  );
+  return paginas.flatMap((pagina) => pagina.usuarios);
 }

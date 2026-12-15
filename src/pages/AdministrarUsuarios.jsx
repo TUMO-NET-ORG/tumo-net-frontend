@@ -4,6 +4,7 @@ import { listarUsuariosAdministracion } from '../services/usuariosService.js';
 import { useAuth } from '../context/useAuth';
 import { puedeGestionarUsuario } from '../data/roles';
 import AdminLayout from '../components/AdminLayout.jsx';
+import ChipsFiltros from '../components/ChipsFiltros.jsx';
 import FiltroTurnos from '../components/FiltroTurnos.jsx';
 import { useTurnos } from '../hooks/useTurnos';
 import './AdministrarUsuarios.css';
@@ -111,6 +112,32 @@ function AdministrarUsuarios() {
     setTurnosFiltro(seleccion);
   }
 
+  function limpiarFiltros() {
+    setPagina(1);
+    setBusqueda('');
+    setBusquedaAplicada('');
+    setRol('');
+    setEstado('');
+    setTurnosFiltro([]);
+  }
+
+  function quitarBusqueda() {
+    setPagina(1);
+    setBusqueda('');
+    setBusquedaAplicada('');
+  }
+
+  const chips = [
+    busquedaAplicada && { clave: 'busqueda', etiqueta: `“${busquedaAplicada}”`, quitar: quitarBusqueda },
+    rol && { clave: 'rol', etiqueta: nombreRol(rol), quitar: () => { setPagina(1); setRol(''); } },
+    estado && { clave: 'estado', etiqueta: nombreEstado(estado), quitar: () => { setPagina(1); setEstado(''); } },
+    ...turnos.filter((turno) => turnosFiltro.includes(turno.id)).map((turno) => ({
+      clave: `turno-${turno.id}`,
+      etiqueta: `Turno ${turno.referencia}`,
+      quitar: () => cambiarTurnos(turnosFiltro.filter((turnoId) => turnoId !== turno.id)),
+    })),
+  ].filter(Boolean);
+
   return (
     <AdminLayout>
       <main className="administracion">
@@ -155,6 +182,8 @@ function AdministrarUsuarios() {
           <FiltroTurnos turnos={turnos} valor={turnosFiltro} onChange={cambiarTurnos} />
           <button type="submit" className="administracion__buscar">Buscar</button>
         </form>
+
+        <ChipsFiltros chips={chips} onLimpiar={limpiarFiltros} />
 
         {error && <p className="administracion__error" role="alert">{error}</p>}
 

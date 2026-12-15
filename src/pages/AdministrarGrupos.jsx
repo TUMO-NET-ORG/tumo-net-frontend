@@ -2,9 +2,12 @@ import { Fragment, useEffect, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { borrarGrupo, listarGrupos, obtenerGrupo } from '../services/gruposService.js';
 import AdminLayout from '../components/AdminLayout.jsx';
+import ChipsFiltros from '../components/ChipsFiltros.jsx';
 import { useAuth } from '../context/useAuth';
 import { esTrabajador } from '../data/roles';
 import './AdministrarGrupos.css';
+
+const TIPOS = { turno: 'Turno', personalizado: 'Personalizado' };
 
 function AdministrarGrupos() {
   const navigate = useNavigate();
@@ -119,6 +122,22 @@ function AdministrarGrupos() {
     }
   }
 
+  function cambiarTipo(nuevoTipo) {
+    setPagina(1);
+    setTipo(nuevoTipo);
+  }
+
+  function quitarBusqueda() {
+    setPagina(1);
+    setBuscar('');
+    setBuscarAplicada('');
+  }
+
+  const chips = [
+    buscarAplicada && { clave: 'buscar', etiqueta: `“${buscarAplicada}”`, quitar: quitarBusqueda },
+    tipo && { clave: 'tipo', etiqueta: TIPOS[tipo], quitar: () => cambiarTipo('') },
+  ].filter(Boolean);
+
   return (
     <AdminLayout>
       <main className="grupos">
@@ -148,17 +167,23 @@ function AdministrarGrupos() {
             Tipo
             <select
               value={tipo}
-              onChange={(event) => {
-                setPagina(1);
-                setTipo(event.target.value);
-              }}
+              onChange={(event) => cambiarTipo(event.target.value)}
             >
               <option value="">Todos</option>
-              <option value="turno">Turno</option>
-              <option value="personalizado">Personalizado</option>
+              {Object.entries(TIPOS).map(([codigo, nombre]) => (
+                <option key={codigo} value={codigo}>{nombre}</option>
+              ))}
             </select>
           </label>
         </form>
+
+        <ChipsFiltros
+          chips={chips}
+          onLimpiar={() => {
+            quitarBusqueda();
+            cambiarTipo('');
+          }}
+        />
 
         {error && <p className="grupos__error" role="alert">{error}</p>}
         {/* Mientras se busca se deja la tabla anterior, así no parpadea en cada tecla */}

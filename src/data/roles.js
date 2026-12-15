@@ -37,8 +37,8 @@ export const ROLES_GESTION_ESTUDIANTES = ['superadmin', 'administrador', 'tutor'
 // Responsables automáticos de todos los grupos de turno (CU18).
 export const ROLES_RESPONSABLES_DE_TURNO = ['tutor', 'lider_taller'];
 
-// Dan de alta turnos (CU18). Tiene que coincidir con turno.routes.js del backend.
-export const ROLES_ALTA_TURNOS = ['superadmin', 'administrador'];
+// Crean, editan y eliminan turnos (CU18). Tiene que coincidir con turno.routes.js del backend.
+export const ROLES_GESTION_TURNOS = ['superadmin'];
 
 export function nombreRol(rol) {
   return ROLES.find(([codigo]) => codigo === rol)?.[1] || rol;

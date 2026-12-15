@@ -1,0 +1,40 @@
+/* Crear, editar y ver el detalle de un grupo. Usa también los estilos de AdministrarGrupos.css (grupos__*)
+   y los filtros de AdministrarUsuarios.css (administracion__filtros, filtro-turnos). */
+.gestion-grupo__datos { display: grid; gap: 16px; }
+.gestion-grupo__datos h2 { margin-bottom: 0; }
+.gestion-grupo__datos label { display: flex; flex-direction: column; gap: 6px; font-weight: 600; }
+.gestion-grupo__titulo { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-bottom: 12px; }
+.gestion-grupo__titulo h2 { margin: 0; }
+.gestion-grupo__subtitulo { margin: 0 0 10px; font-size: 1rem; }
+.gestion-grupo__buscador { margin-bottom: 20px; padding-bottom: 20px; border-bottom: 1px solid var(--color-borde); }
+.gestion-grupo__filtros { margin-bottom: 12px; background: var(--color-superficie); }
+.gestion-grupo__filtros input, .gestion-grupo__filtros select, .gestion-grupo__filtros .filtro-turnos__boton { background: var(--color-fondo); }
+.gestion-grupo__conteo { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px; min-height: 40px; margin-bottom: 8px; }
+.gestion-grupo__conteo p { margin: 0; color: var(--color-texto-suave); }
+.gestion-grupo__tabla tbody tr:last-child td { border-bottom: none; }
+.gestion-grupo__tabla th:last-child { text-align: right; }
+.gestion-grupo__acciones { justify-content: flex-end; }
+.gestion-grupo__guardar { display: flex; align-items: center; gap: 20px; }
+
+@media (min-width: 768px) {
+  .administracion__filtros.gestion-grupo__filtros { grid-template-columns: minmax(200px, 1fr) 200px; }
+  .administracion__filtros.gestion-grupo__filtros--turno { grid-template-columns: minmax(200px, 1fr) 200px 220px; }
+}
+
+/* El desplegable de turnos es el último filtro: se abre hacia la izquierda y no se sale de la pantalla. */
+.gestion-grupo__filtros .filtro-turnos__panel { right: 0; left: auto; width: max-content; max-width: min(420px, 85vw); }
+.administracion__filtros.gestion-grupo__filtros .filtro-turnos__opcion { white-space: normal; }
+/* El texto oculto del encabezado es absoluto: sin esto ensancha toda la página. */
+.gestion-grupo__tabla { position: relative; }
+
+/* En el celular cada persona es una tarjeta, para que los botones queden a la vista. */
+@media (max-width: 700px) {
+  .gestion-grupo__filtros .filtro-turnos__panel { left: 0; width: auto; max-width: none; }
+  .gestion-grupo__tabla, .gestion-grupo__tabla tbody { display: block; }
+  .gestion-grupo__tabla thead { display: none; }
+  .gestion-grupo__tabla tr { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 12px; padding: 12px; border-bottom: 1px solid var(--color-borde); }
+  .gestion-grupo__tabla tr:last-child { border-bottom: none; }
+  .gestion-grupo__tabla td { padding: 0; border: none; overflow-wrap: anywhere; }
+  .gestion-grupo__tabla td:first-child { flex-basis: 100%; }
+  .gestion-grupo__tabla td:last-child { margin-left: auto; }
+}
