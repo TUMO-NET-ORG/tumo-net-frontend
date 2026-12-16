@@ -1,53 +1,48 @@
 import { useEffect, useState } from 'react';
-import { Link, useParams } from 'react-router-dom';
+import { Link, useLocation, useParams } from 'react-router-dom';
 import { listarPersonasGrupo } from '../services/gruposService.js';
-import { nombreRol } from '../data/roles';
+import { listarTodosLosUsuarios } from '../services/usuariosService.js';
+import { ROLES, esTrabajador } from '../data/roles';
+import { SIN_FILTROS, filtrarPersonas, hayFiltros } from '../utils/filtrarPersonas';
+import { useAuth } from '../context/useAuth';
+import { useTurnos } from '../hooks/useTurnos';
 import AdminLayout from '../components/AdminLayout.jsx';
+import FiltrosPersonas from '../components/FiltrosPersonas.jsx';
+import TablaPersonas from '../components/TablaPersonas.jsx';
+import './AdministrarUsuarios.css';
 import './AdministrarGrupos.css';
+import './GestionarGrupo.css';
 
-const LIMITE = 20;
-const ESPERA_BUSQUEDA_MS = 300;
+const TODOS_LOS_ROLES = ROLES.map(([codigo]) => codigo);
 
-// Detalle de un grupo: responsables e integrantes, paginados y con buscador por
-// nombre (un grupo puede tener muchas personas, por ejemplo un grupo de turno).
+// Detalle de un grupo: responsables e integrantes, paginados y con filtros por
+// nombre, rol y turno.
 function DetalleGrupo() {
   const { id } = useParams();
+  // Si se llegó desde otra pantalla (por ejemplo, Turnos), se vuelve a esa.
+  const { volverA = '/administracion/grupos', textoVolver = 'Grupos' } = useLocation().state ?? {};
+  const { usuario } = useAuth();
+  // El turno de cada persona sale del listado de usuarios, que un estudiante no puede ver.
+  const conTurno = esTrabajador(usuario?.rol);
+  const { turnos } = useTurnos();
   const [grupo, setGrupo] = useState(null);
   const [personas, setPersonas] = useState([]);
-  const [paginacion, setPaginacion] = useState({ pagina: 1, totalPaginas: 0, total: 0 });
-  const [pagina, setPagina] = useState(1);
-  const [buscar, setBuscar] = useState('');
-  const [buscarAplicada, setBuscarAplicada] = useState('');
+  const [filtros, setFiltros] = useState(SIN_FILTROS);
   const [cargando, setCargando] = useState(true);
   const [error, setError] = useState('');
-
-  // Busca mientras se escribe, esperando a que se deje de tipear un momento.
-  useEffect(() => {
-    const espera = setTimeout(() => {
-      const texto = buscar.trim();
-      if (texto === buscarAplicada) return;
-      setPagina(1);
-      setBuscarAplicada(texto);
-    }, ESPERA_BUSQUEDA_MS);
-    return () => clearTimeout(espera);
-  }, [buscar, buscarAplicada]);
 
   useEffect(() => {
     let cancelado = false;
     async function cargar() {
-      setCargando(true);
-      setError('');
       try {
-        const datos = await listarPersonasGrupo(id, {
-          pagina,
-          limite: LIMITE,
-          ...(buscarAplicada ? { buscar: buscarAplicada } : {}),
-        });
-        if (!cancelado) {
-          setGrupo(datos.grupo);
-          setPersonas(datos.personas);
-          setPaginacion(datos.paginacion);
-        }
+        const [datos, usuarios] = await Promise.all([
+          listarPersonasGrupo(id),
+          conTurno ? listarTodosLosUsuarios() : [],
+        ]);
+        if (cancelado) return;
+        const turnosPorId = new Map(usuarios.map((u) => [u.id, u.turnos]));
+        setGrupo(datos.grupo);
+        setPersonas(datos.personas.map((persona) => ({ ...persona, turnos: turnosPorId.get(persona.id) ?? [] })));
       } catch (err) {
         if (!cancelado) {
           setError(
@@ -64,14 +59,16 @@ function DetalleGrupo() {
     }
     cargar();
     return () => { cancelado = true; };
-  }, [id, pagina, buscarAplicada]);
+  }, [id, conTurno]);
+
+  const resultados = filtrarPersonas(personas, filtros, turnos);
 
   return (
     <AdminLayout>
       <main className="grupos">
         <header className="grupos__encabezado">
           <div>
-            <Link to="/administracion/grupos" className="grupos__volver">← Grupos</Link>
+            <Link to={volverA} className="grupos__volver">← {textoVolver}</Link>
             <h1>
               {grupo?.nombre || 'Grupo'}
               {grupo?.tipo === 'turno' && <span className="grupos__tipo">Turno</span>}
@@ -85,63 +82,44 @@ function DetalleGrupo() {
           )}
         </header>
 
-        <form className="grupos__filtros" onSubmit={(event) => event.preventDefault()}>
-          <label>
-            Buscar persona
-            <input
-              type="search"
-              value={buscar}
-              onChange={(event) => setBuscar(event.target.value)}
-              placeholder="Nombre o apellido"
-            />
-          </label>
-        </form>
-
-        {error && <p className="grupos__error" role="alert">{error}</p>}
-
-        {/* Mientras se busca se deja la tabla anterior, así no parpadea en cada tecla */}
-        {cargando && personas.length === 0 ? (
+        {cargando ? (
           <p className="grupos__estado">Cargando personas…</p>
-        ) : error ? null : personas.length === 0 ? (
-          <p className="grupos__estado">
-            {buscarAplicada ? 'No hay personas que coincidan con la búsqueda.' : 'Este grupo todavía no tiene personas.'}
-          </p>
+        ) : error ? (
+          <p className="grupos__error" role="alert">{error}</p>
+        ) : personas.length === 0 ? (
+          <p className="grupos__estado">Este grupo todavía no tiene personas.</p>
         ) : (
           <>
-            <div className="grupos__tabla-contenedor">
-              <table className="grupos__tabla">
-                <thead>
-                  <tr><th>Persona</th><th>Rol</th><th>En el grupo</th></tr>
-                </thead>
-                <tbody>
-                  {personas.map((persona) => (
-                    <tr key={persona.id}>
-                      <td data-label="Persona">
-                        <strong>{persona.nombre} {persona.apellido}</strong>
-                        {persona.email && <small className="grupos__email">{persona.email}</small>}
-                      </td>
-                      <td data-label="Rol">{nombreRol(persona.rol)}</td>
-                      <td data-label="En el grupo">
-                        <span className={persona.esResponsable ? 'grupos__responsable' : undefined}>
-                          {persona.esResponsable ? 'Responsable' : 'Integrante'}
-                        </span>
-                      </td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
+            <FiltrosPersonas
+              valor={filtros}
+              onChange={setFiltros}
+              roles={TODOS_LOS_ROLES}
+              turnos={conTurno ? turnos : undefined}
+              // A un estudiante el backend no le manda los emails.
+              placeholder={conTurno ? undefined : 'Nombre o apellido'}
+            />
+            <div className="gestion-grupo__conteo">
+              <p role="status">
+                {hayFiltros(filtros)
+                  ? `${resultados.length} de ${personas.length} personas`
+                  : `${personas.length} ${personas.length === 1 ? 'persona' : 'personas'}`}
+              </p>
             </div>
-            <footer className="grupos__paginacion">
-              <span>Página {paginacion.pagina} de {paginacion.totalPaginas || 1} — {paginacion.total} personas</span>
-              <div>
-                <button type="button" disabled={pagina <= 1} onClick={() => setPagina((actual) => actual - 1)}>
-                  Anterior
-                </button>
-                <button type="button" disabled={pagina >= paginacion.totalPaginas} onClick={() => setPagina((actual) => actual + 1)}>
-                  Siguiente
-                </button>
-              </div>
-            </footer>
+            {resultados.length === 0 ? (
+              <p className="grupos__estado">Ninguna persona del grupo coincide con los filtros. Probá quitando alguno.</p>
+            ) : (
+              <TablaPersonas
+                key={JSON.stringify(filtros)} // al cambiar un filtro, vuelve a la primera página
+                personas={resultados}
+                conTurno={conTurno}
+                encabezado="En el grupo"
+                acciones={(persona) => (
+                  <span className={persona.esResponsable ? 'grupos__responsable' : undefined}>
+                    {persona.esResponsable ? 'Responsable' : 'Integrante'}
+                  </span>
+                )}
+              />
+            )}
           </>
         )}
       </main>

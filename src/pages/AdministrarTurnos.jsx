@@ -1,17 +1,21 @@
 import { useEffect, useState } from 'react';
+import { useNavigate } from 'react-router-dom';
 import { useAuth } from '../context/useAuth';
-import { crearTurno, listarTurnos } from '../services/turnosService.js';
-import { ROLES_ALTA_TURNOS } from '../data/roles';
+import { crearTurno, eliminarTurno, listarTurnos } from '../services/turnosService.js';
+import { ROLES_GESTION_TURNOS } from '../data/roles';
 import './AdministrarGrupos.css';
 import AdminLayout from '../components/AdminLayout.jsx';
 import './AdministrarTurnos.css';
 
 const FORMULARIO_INICIAL = { referencia: '', nombre: '' };
 
-// CU18: por ahora los turnos solo se listan y se dan de alta (sin editar ni borrar).
+// CU18: los trabajadores ven los turnos; solo el superadmin los crea, edita y elimina.
 function AdministrarTurnos() {
+  const navigate = useNavigate();
   const { usuario } = useAuth();
-  const puedeCrear = ROLES_ALTA_TURNOS.includes(usuario?.rol);
+  const puedeCrear = ROLES_GESTION_TURNOS.includes(usuario?.rol);
+  const [turnoAEliminar, setTurnoAEliminar] = useState(null);
+  const [eliminando, setEliminando] = useState(false);
   const [turnos, setTurnos] = useState([]);
   const [cargando, setCargando] = useState(true);
   const [error, setError] = useState('');
@@ -82,6 +86,23 @@ function AdministrarTurnos() {
     }
   }
 
+  async function confirmarEliminacion() {
+    setEliminando(true);
+    setError('');
+    setCreado('');
+    try {
+      await eliminarTurno(turnoAEliminar.id);
+      setTurnos((actuales) => actuales.filter((t) => t.id !== turnoAEliminar.id));
+      setCreado(`Se eliminó el turno ${turnoAEliminar.referencia} y su grupo.`);
+    } catch (err) {
+      setError(err.response?.data?.mensaje || 'No se pudo eliminar el turno');
+    } finally {
+      // Se cierra la confirmación para que el resultado quede a la vista.
+      setTurnoAEliminar(null);
+      setEliminando(false);
+    }
+  }
+
   return (
     <AdminLayout>
       <main className="grupos">
@@ -130,7 +151,7 @@ function AdministrarTurnos() {
           <p className="turnos__ejemplo">Ejemplo: GX – Dia1 y Dia2 de xx a xxhs.</p>
           </>
         ) : (
-          <p className="turnos__aviso">Solo un superadmin o administrador puede crear turnos.</p>
+          <p className="turnos__aviso">Solo el superadmin puede crear, editar y eliminar turnos.</p>
         )}
 
         {creado && <p className="turnos__exito" role="status">{creado}</p>}
@@ -146,7 +167,10 @@ function AdministrarTurnos() {
           <div className="grupos__tabla-contenedor">
             <table className="grupos__tabla">
               <thead>
-                <tr><th>Referencia</th><th>Nombre</th><th>Estudiantes</th></tr>
+                <tr>
+                  <th>Referencia</th><th>Nombre</th><th>Estudiantes</th>
+                  <th><span className="sr-only">Acciones</span></th>
+                </tr>
               </thead>
               <tbody>
                 {turnos.map((turno) => (
@@ -154,10 +178,66 @@ function AdministrarTurnos() {
                     <td data-label="Referencia"><strong>{turno.referencia}</strong></td>
                     <td data-label="Nombre">{turno.nombre}</td>
                     <td data-label="Estudiantes">{turno.cantidadEstudiantes ?? 0}</td>
+                    <td>
+                      <div className="grupos__acciones">
+                        {/* Todos los trabajadores: los integrantes actuales (el grupo del turno) */}
+                        {turno.grupoId && (
+                          <button
+                            type="button"
+                            className="grupos__editar"
+                            onClick={() => navigate(`/administracion/grupos/${turno.grupoId}`, {
+                              state: { volverA: '/administracion/turnos', textoVolver: 'Turnos' },
+                            })}
+                          >
+                            Ver integrantes
+                          </button>
+                        )}
+                        {puedeCrear && (
+                          <>
+                            <button
+                              type="button"
+                              className="grupos__editar"
+                              onClick={() => navigate(`/administracion/turnos/${turno.id}/editar`)}
+                            >
+                              Editar
+                            </button>
+                            {/* Solo se puede eliminar un turno sin estudiantes */}
+                            <button
+                              type="button"
+                              className="grupos__eliminar"
+                              onClick={() => setTurnoAEliminar(turno)}
+                              disabled={(turno.cantidadEstudiantes ?? 0) > 0}
+                              title={(turno.cantidadEstudiantes ?? 0) > 0 ? 'Tiene estudiantes: cambialos de turno primero' : undefined}
+                            >
+                              Eliminar
+                            </button>
+                          </>
+                        )}
+                      </div>
+                    </td>
                   </tr>
                 ))}
               </tbody>
             </table>
+          </div>
+        )}
+        {turnoAEliminar && (
+          <div className="grupos__modal-fondo" role="presentation">
+            <section className="grupos__modal" role="dialog" aria-modal="true" aria-labelledby="eliminar-turno-titulo">
+              <h2 id="eliminar-turno-titulo">Eliminar turno</h2>
+              <p>
+                ¿Querés eliminar el turno <strong>{turnoAEliminar.referencia} – {turnoAEliminar.nombre}</strong>?
+              </p>
+              <p>También se elimina su grupo de turno. No se puede deshacer desde la aplicación.</p>
+              <div className="grupos__modal-acciones">
+                <button type="button" className="grupos__cancelar" onClick={() => setTurnoAEliminar(null)} disabled={eliminando}>
+                  Cancelar
+                </button>
+                <button type="button" className="grupos__eliminar" onClick={confirmarEliminacion} disabled={eliminando}>
+                  {eliminando ? 'Eliminando…' : 'Eliminar turno'}
+                </button>
+              </div>
+            </section>
           </div>
         )}
       </main>

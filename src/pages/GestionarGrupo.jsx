@@ -1,63 +1,78 @@
 import { useEffect, useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
 import AdminLayout from '../components/AdminLayout.jsx';
+import BuscadorPersonas from '../components/BuscadorPersonas.jsx';
+import TablaPersonas from '../components/TablaPersonas.jsx';
 import { useAuth } from '../context/useAuth';
+import { useTurnos } from '../hooks/useTurnos';
 import {
   crearGrupo,
   editarGrupo,
   editarResponsablesGrupo,
-  listarUsuariosDisponibles,
   obtenerGrupo,
 } from '../services/gruposService.js';
-import { ROLES_RESPONSABLES_DE_TURNO } from '../data/roles';
+import { listarTodosLosUsuarios } from '../services/usuariosService.js';
+import { ROLES, ROLES_RESPONSABLES_DE_TURNO, ROLES_TRABAJADORES, esTrabajador } from '../data/roles';
+import './AdministrarUsuarios.css';
 import './AdministrarGrupos.css';
+import './GestionarGrupo.css';
 
+const TODOS_LOS_ROLES = ROLES.map(([codigo]) => codigo);
+
+// Crear y editar grupo. Nada se guarda hasta "Guardar cambios" / "Crear grupo".
 function GestionarGrupo() {
   const { id } = useParams();
   const editar = Boolean(id);
   const navigate = useNavigate();
   const { usuario: usuarioAutenticado } = useAuth();
+  const { turnos } = useTurnos();
   const [nombre, setNombre] = useState('');
   const [descripcion, setDescripcion] = useState('');
-  // Al crear, quien crea el grupo queda como responsable por defecto (se puede sacar).
+  // Al crear, quien crea el grupo queda como responsable por defecto (se puede quitar).
   const [responsables, setResponsables] = useState(
     () => (editar || !usuarioAutenticado ? [] : [Number(usuarioAutenticado.id)]),
   );
   const [integrantes, setIntegrantes] = useState([]);
-  const [usuarios, setUsuarios] = useState([]);
-  const [cargando, setCargando] = useState(editar);
-  const [guardando, setGuardando] = useState(false);
-  const [error, setError] = useState('');
-  const [panelActivo, setPanelActivo] = useState(null);
-  const [seleccionPendiente, setSeleccionPendiente] = useState([]);
-  const [busquedaUsuarios, setBusquedaUsuarios] = useState('');
+  const [usuarios, setUsuarios] = useState([]); // activos: los que se pueden agregar
+  // Personas que ya estaban en el grupo: pueden no estar activas, y entonces no
+  // vienen entre los usuarios.
+  const [personasDelGrupo, setPersonasDelGrupo] = useState([]);
   // CU18: en un grupo de turno los integrantes son los estudiantes del turno y los
   // tutores y líderes de taller son responsables automáticos (todo se sincroniza
-  // solo). Un administrador solo puede sumar o sacar responsables extra.
+  // solo). Solo se pueden sumar o quitar responsables extra.
   const [esDeTurno, setEsDeTurno] = useState(false);
+  const [buscadorAbierto, setBuscadorAbierto] = useState(null); // 'responsables' | 'integrantes'
+  const [cargando, setCargando] = useState(true);
+  const [errorCarga, setErrorCarga] = useState('');
+  const [guardando, setGuardando] = useState(false);
+  const [error, setError] = useState('');
 
   useEffect(() => {
     let cancelado = false;
     async function cargar() {
       try {
-        const [disponibles, detalle] = await Promise.all([
-          listarUsuariosDisponibles(),
+        const [activos, detalle] = await Promise.all([
+          listarTodosLosUsuarios({ estado: 'activo' }),
           editar ? obtenerGrupo(id) : Promise.resolve(null),
         ]);
         if (cancelado) return;
-        setUsuarios(disponibles.usuarios);
+        setUsuarios(activos);
         if (detalle) {
-          setNombre(detalle.grupo.nombre);
-          setDescripcion(detalle.grupo.descripcion || '');
-          setResponsables(detalle.grupo.responsables.map((usuario) => usuario.id));
-          setIntegrantes(detalle.grupo.integrantes.map((usuario) => usuario.id));
-          setEsDeTurno(detalle.grupo.tipo === 'turno');
+          const { grupo } = detalle;
+          setNombre(grupo.nombre);
+          setDescripcion(grupo.descripcion || '');
+          setResponsables(grupo.responsables.map((persona) => persona.id));
+          setIntegrantes(grupo.integrantes.map((persona) => persona.id));
+          setPersonasDelGrupo([...grupo.responsables, ...grupo.integrantes]);
+          setEsDeTurno(grupo.tipo === 'turno');
         }
       } catch (err) {
         if (!cancelado) {
-          setError(err.response?.status === 403
+          setErrorCarga(err.response?.status === 403
             ? 'No tenés permisos para gestionar este grupo'
-            : 'No se pudo cargar la información del grupo');
+            : err.response?.status === 404
+              ? 'El grupo no existe o fue eliminado'
+              : 'No se pudo cargar la información del grupo');
         }
       } finally {
         if (!cancelado) setCargando(false);
@@ -67,74 +82,48 @@ function GestionarGrupo() {
     return () => { cancelado = true; };
   }, [editar, id]);
 
-  function abrirPanel(tipo) {
-    setError('');
-    setBusquedaUsuarios('');
-    setSeleccionPendiente(tipo === 'responsables' ? responsables : integrantes);
-    setPanelActivo(tipo);
+  const personas = new Map(
+    [usuarioAutenticado, ...personasDelGrupo, ...usuarios]
+      .filter(Boolean)
+      .map((persona) => [Number(persona.id), persona]),
+  );
+  const buscarPersonas = (ids) => ids.map((personaId) => personas.get(personaId)).filter(Boolean);
+  const idsEnGrupo = [...responsables, ...integrantes];
+
+  const esAutomatico = (persona) => esDeTurno && ROLES_RESPONSABLES_DE_TURNO.includes(persona.rol);
+  // En un grupo de turno, los tutores y líderes ya son responsables automáticos.
+  const rolesResponsables = esDeTurno
+    ? ROLES_TRABAJADORES.filter((rol) => !ROLES_RESPONSABLES_DE_TURNO.includes(rol))
+    : ROLES_TRABAJADORES;
+
+  function alternarBuscador(seccion) {
+    setBuscadorAbierto((actual) => (actual === seccion ? null : seccion));
   }
 
-  function alternarUsuario(usuarioId) {
-    setSeleccionPendiente((actuales) => (
-      actuales.includes(usuarioId)
-        ? actuales.filter((idUsuario) => idUsuario !== usuarioId)
-        : [...actuales, usuarioId]
-    ));
+  // Los agregados van primero en la lista, para que se vean.
+  function agregarResponsables(ids) {
+    setResponsables((actuales) => [...ids, ...actuales]);
   }
 
-  function aceptarSeleccion() {
-    if (panelActivo === 'responsables' && esDeTurno) {
-      // En un grupo de turno los integrantes no se tocan: son los del turno.
-      setResponsables(seleccionPendiente);
-    } else if (panelActivo === 'responsables') {
-      // Igual que el backend: si alguien pasa a responsable, deja de ser integrante.
-      setResponsables(seleccionPendiente);
-      setIntegrantes((actuales) => actuales.filter((usuarioId) => !seleccionPendiente.includes(usuarioId)));
-    } else {
-      setIntegrantes(seleccionPendiente);
-    }
-    setPanelActivo(null);
+  function agregarIntegrantes(ids) {
+    setIntegrantes((actuales) => [...ids, ...actuales]);
   }
 
-  // Tutores y líderes de taller: responsables automáticos de los grupos de turno.
-  function esResponsableAutomatico(usuarioId) {
-    if (!esDeTurno) return false;
-    const usuario = usuarios.find((actual) => actual.id === usuarioId);
-    return Boolean(usuario && ROLES_RESPONSABLES_DE_TURNO.includes(usuario.rol));
+  function quitar(personaId) {
+    setResponsables((actuales) => actuales.filter((actual) => actual !== personaId));
+    setIntegrantes((actuales) => actuales.filter((actual) => actual !== personaId));
   }
 
-  function quitarResponsable(usuarioId) {
-    setResponsables((actuales) => actuales.filter((idUsuario) => idUsuario !== usuarioId));
-  }
-
-  function quitarIntegrante(usuarioId) {
-    setIntegrantes((actuales) => actuales.filter((idUsuario) => idUsuario !== usuarioId));
-  }
-
-  function nombreUsuario(usuarioId) {
-    const usuario = usuarios.find((actual) => actual.id === usuarioId);
-    return usuario ? `${usuario.nombre} ${usuario.apellido}` : `Usuario ${usuarioId}`;
-  }
-
-  function usuariosVisibles() {
-    const texto = busquedaUsuarios.toLowerCase().trim();
-    return usuarios.filter((usuario) => {
-      if (panelActivo === 'responsables' && usuario.rol === 'estudiante') return false;
-      // En un grupo de turno, tutores y líderes ya son responsables y no se pueden sacar.
-      if (panelActivo === 'responsables' && esResponsableAutomatico(usuario.id)) return false;
-      if (panelActivo === 'integrantes' && responsables.includes(usuario.id)) return false;
-      if (!texto) return true;
-      return `${usuario.nombre} ${usuario.apellido} ${usuario.email}`
-        .toLowerCase()
-        .includes(texto);
-    });
+  function hacerResponsable(personaId) {
+    quitar(personaId);
+    agregarResponsables([personaId]);
   }
 
   async function guardar(event) {
     event.preventDefault();
     setError('');
     if (responsables.length === 0) {
-      setError('Seleccioná al menos un responsable');
+      setError('El grupo necesita al menos un responsable');
       return;
     }
 
@@ -157,136 +146,160 @@ function GestionarGrupo() {
     }
   }
 
-  if (cargando) {
+  function botonQuitar(persona) {
     return (
-      <AdminLayout formulario amplio>
-        <p className="grupos__estado">Cargando grupo…</p>
-      </AdminLayout>
+      <button
+        type="button"
+        className="grupos__eliminar"
+        onClick={() => quitar(persona.id)}
+        aria-label={`Quitar a ${persona.nombre} ${persona.apellido} del grupo`}
+      >
+        Quitar
+      </button>
+    );
+  }
+
+  function botonBuscador(seccion) {
+    const abierto = buscadorAbierto === seccion;
+    return (
+      <button
+        type="button"
+        className={abierto ? 'grupos__editar' : 'grupos__crear'}
+        onClick={() => alternarBuscador(seccion)}
+        aria-expanded={abierto}
+        aria-controls={`buscador-${seccion}`}
+        aria-label={abierto ? `Cerrar buscador de ${seccion}` : `Agregar ${seccion}`}
+      >
+        {abierto ? 'Cerrar' : '+ Agregar'}
+      </button>
     );
   }
 
   return (
-    <AdminLayout formulario amplio>
-      <header className="auth__encabezado">
-        <h1 className="auth__titulo">{editar ? 'Editar grupo' : 'Crear grupo'}</h1>
-        <p className="auth__subtitulo">
-          {esDeTurno
-            ? 'Grupo de turno: los integrantes son los estudiantes del turno y los tutores y líderes de taller son responsables automáticos. Solo podés sumar o sacar responsables extra.'
-            : 'Definí el nombre, responsables e integrantes.'}
-        </p>
-      </header>
-      <form className="grupos__formulario" onSubmit={guardar}>
-        <label>
-          Nombre *
-          <input value={nombre} onChange={(event) => setNombre(event.target.value)} minLength={3} maxLength={esDeTurno ? 150 : 100} required disabled={esDeTurno} />
-        </label>
-        <label>
-          Turno o taller / descripción
-          <textarea value={descripcion} onChange={(event) => setDescripcion(event.target.value)} maxLength={500} rows={3} disabled={esDeTurno} />
-        </label>
-        <div className="grupos__selecciones">
-          <section className="grupos__seleccion">
-            <h2>Responsables *</h2>
-            <button type="button" className="grupos__selector-boton" onClick={() => abrirPanel('responsables')}>
-              Definir responsables
-            </button>
-            <ul className="grupos__seleccionados">
-              {responsables.length === 0
-                ? <li>Ningún responsable seleccionado.</li>
-                : responsables.map((usuarioId) => (
-                  <li key={usuarioId}>
-                    {nombreUsuario(usuarioId)}
-                    {esResponsableAutomatico(usuarioId) ? (
-                      <small className="grupos__automatico" title="Tutor o líder de taller: responsable de todos los grupos de turno">
-                        automático
-                      </small>
-                    ) : (
-                      <button
-                        type="button"
-                        className="grupos__quitar"
-                        onClick={() => quitarResponsable(usuarioId)}
-                        aria-label={`Quitar a ${nombreUsuario(usuarioId)} de responsables`}
-                        title="Quitar"
-                      >
-                        ×
-                      </button>
-                    )}
-                  </li>
-                ))}
-            </ul>
-          </section>
-          <section className="grupos__seleccion">
-            <h2>Integrantes</h2>
-            {esDeTurno ? (
-              <p className="grupos__nota">Son los estudiantes del turno: entran y salen solos al asignarles o cambiarles el turno.</p>
-            ) : (
-              <button type="button" className="grupos__selector-boton" onClick={() => abrirPanel('integrantes')}>
-                Definir integrantes
-              </button>
-            )}
-            <ul className="grupos__seleccionados">
-              {integrantes.filter((usuarioId) => !esDeTurno || !responsables.includes(usuarioId)).length === 0
-                ? <li>{esDeTurno ? 'Todavía no hay estudiantes en este turno.' : 'Ningún integrante seleccionado.'}</li>
-                : integrantes.filter((usuarioId) => !esDeTurno || !responsables.includes(usuarioId)).map((usuarioId) => (
-                  <li key={usuarioId}>
-                    {nombreUsuario(usuarioId)}
-                    {!esDeTurno && <button
-                      type="button"
-                      className="grupos__quitar"
-                      onClick={() => quitarIntegrante(usuarioId)}
-                      aria-label={`Quitar a ${nombreUsuario(usuarioId)} de integrantes`}
-                      title="Quitar"
-                    >
-                      ×
-                    </button>}
-                  </li>
-                ))}
-            </ul>
-          </section>
-        </div>
-        {error && <p className="grupos__error" role="alert">{error}</p>}
-        <button type="submit" className="auth__boton" disabled={guardando}>
-          {guardando ? 'Guardando…' : editar ? 'Guardar cambios' : 'Crear grupo'}
-        </button>
-      </form>
-      <Link to="/administracion/grupos" className="auth__volver">Volver a grupos</Link>
+    <AdminLayout>
+      <main className="grupos">
+        <header className="grupos__encabezado">
+          <div>
+            <Link to="/administracion/grupos" className="grupos__volver">← Grupos</Link>
+            <h1>
+              {editar ? 'Editar grupo' : 'Crear grupo'}
+              {esDeTurno && <span className="grupos__tipo">Turno</span>}
+            </h1>
+            <p>
+              {esDeTurno
+                ? 'El nombre y los integrantes salen del turno. Solo podés agregar o quitar responsables extra.'
+                : 'Los cambios se aplican recién al guardar.'}
+            </p>
+          </div>
+        </header>
 
-      {panelActivo && (
-        <div className="grupos__modal-fondo" role="presentation">
-          <section className="grupos__modal" role="dialog" aria-modal="true">
-            <h2>
-              {panelActivo === 'responsables' ? 'Definir responsables' : 'Definir integrantes'}
-            </h2>
-            <input
-              type="search"
-              className="grupos__busqueda-usuarios"
-              placeholder="Buscar por nombre o email"
-              value={busquedaUsuarios}
-              onChange={(event) => setBusquedaUsuarios(event.target.value)}
-            />
-            <div className="grupos__lista-usuarios">
-              {usuariosVisibles().map((usuario) => (
-                <label key={usuario.id} className="grupos__usuario-opcion">
-                  <input
-                    type="checkbox"
-                    checked={seleccionPendiente.includes(usuario.id)}
-                    onChange={() => alternarUsuario(usuario.id)}
+        {cargando ? (
+          <p className="grupos__estado">Cargando grupo…</p>
+        ) : errorCarga ? (
+          <p className="grupos__error" role="alert">{errorCarga}</p>
+        ) : (
+          <form className="grupos__formulario" onSubmit={guardar}>
+            <section className="grupos__seleccion gestion-grupo__datos">
+              <h2>Datos</h2>
+              <label>
+                Nombre *
+                <input value={nombre} onChange={(event) => setNombre(event.target.value)} minLength={3} maxLength={esDeTurno ? 150 : 100} required disabled={esDeTurno} />
+              </label>
+              <label>
+                Descripción
+                <textarea value={descripcion} onChange={(event) => setDescripcion(event.target.value)} maxLength={500} rows={3} disabled={esDeTurno} />
+              </label>
+            </section>
+
+            <section className="grupos__seleccion">
+              <div className="gestion-grupo__titulo">
+                <h2>Responsables ({responsables.length})</h2>
+                {botonBuscador('responsables')}
+              </div>
+              {esDeTurno && (
+                <p className="grupos__nota">Los tutores y líderes de taller son responsables automáticos de todos los grupos de turno.</p>
+              )}
+              {buscadorAbierto === 'responsables' && (
+                <>
+                  <BuscadorPersonas
+                    id="buscador-responsables"
+                    candidatos={usuarios.filter((usuario) => rolesResponsables.includes(usuario.rol))}
+                    idsEnGrupo={idsEnGrupo}
+                    roles={rolesResponsables}
+                    onAgregar={agregarResponsables}
                   />
-                  <span>{usuario.nombre} {usuario.apellido}<small>{usuario.email}</small></span>
-                </label>
-              ))}
-            </div>
-            <div className="grupos__modal-acciones">
-              <button type="button" className="grupos__cancelar" onClick={() => setPanelActivo(null)}>
-                Cancelar
+                  <h3 className="gestion-grupo__subtitulo">En el grupo</h3>
+                </>
+              )}
+              {responsables.length === 0 ? (
+                <p className="grupos__estado">Agregá al menos un responsable.</p>
+              ) : (
+                <TablaPersonas
+                  personas={buscarPersonas(responsables)}
+                  acciones={(persona) => (esAutomatico(persona)
+                    ? <span className="grupos__automatico">automático</span>
+                    : botonQuitar(persona))}
+                />
+              )}
+            </section>
+
+            <section className="grupos__seleccion">
+              <div className="gestion-grupo__titulo">
+                <h2>Integrantes ({integrantes.length})</h2>
+                {!esDeTurno && botonBuscador('integrantes')}
+              </div>
+              {esDeTurno && (
+                <p className="grupos__nota">Son los estudiantes del turno: entran y salen solos al asignarles o cambiarles el turno.</p>
+              )}
+              {buscadorAbierto === 'integrantes' && (
+                <>
+                  <BuscadorPersonas
+                    id="buscador-integrantes"
+                    candidatos={usuarios}
+                    idsEnGrupo={idsEnGrupo}
+                    roles={TODOS_LOS_ROLES}
+                    turnos={turnos}
+                    onAgregar={agregarIntegrantes}
+                  />
+                  <h3 className="gestion-grupo__subtitulo">En el grupo</h3>
+                </>
+              )}
+              {integrantes.length === 0 ? (
+                <p className="grupos__estado">
+                  {esDeTurno ? 'Todavía no hay estudiantes en este turno.' : 'Todavía no hay integrantes.'}
+                </p>
+              ) : (
+                <TablaPersonas
+                  personas={buscarPersonas(integrantes)}
+                  acciones={(persona) => !esDeTurno && (
+                    <>
+                      {esTrabajador(persona.rol) && (
+                        <button
+                          type="button"
+                          className="grupos__editar"
+                          onClick={() => hacerResponsable(persona.id)}
+                          aria-label={`Hacer responsable a ${persona.nombre} ${persona.apellido}`}
+                        >
+                          Hacer responsable
+                        </button>
+                      )}
+                      {botonQuitar(persona)}
+                    </>
+                  )}
+                />
+              )}
+            </section>
+
+            {error && <p className="grupos__error" role="alert">{error}</p>}
+            <div className="gestion-grupo__guardar">
+              <button type="submit" className="grupos__buscar" disabled={guardando}>
+                {guardando ? 'Guardando…' : editar ? 'Guardar cambios' : 'Crear grupo'}
               </button>
-              <button type="button" className="grupos__aceptar" onClick={aceptarSeleccion}>
-                Aceptar
-              </button>
+              <Link to="/administracion/grupos" className="grupos__volver">Cancelar</Link>
             </div>
-          </section>
-        </div>
-      )}
+          </form>
+        )}
+      </main>
     </AdminLayout>
   );
 }

@@ -1,0 +1,5 @@
+.chips-filtros { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-bottom: 12px; }
+.chips-filtros__chip { display: inline-flex; align-items: center; gap: 4px; padding: 4px 6px 4px 12px; border-radius: 999px; background: #f3e6f3; color: var(--color-primario); font-size: .9rem; font-weight: 600; overflow-wrap: anywhere; }
+.chips-filtros__quitar { display: inline-grid; place-items: center; width: 22px; height: 22px; padding: 0; border: none; border-radius: 50%; background: transparent; color: inherit; font: inherit; font-size: 1.1rem; line-height: 1; cursor: pointer; }
+.chips-filtros__quitar:hover, .chips-filtros__quitar:focus-visible { background: var(--color-primario); color: #fff; }
+.chips-filtros__limpiar { padding: 6px 8px; border: none; background: transparent; color: var(--color-primario); font: inherit; font-size: .9rem; font-weight: 600; text-decoration: underline; cursor: pointer; }
