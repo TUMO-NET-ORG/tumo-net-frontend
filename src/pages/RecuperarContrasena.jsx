@@ -5,7 +5,7 @@ import {
   obtenerTipoTokenPassword,
   restablecerPassword,
 } from '../services/authService.js';
-import Input from '../components/Input.jsx';
+import PasswordInput from '../components/PasswordInput.jsx';
 import { MENSAJE_PASSWORD, mensajeDelServidor, passwordValida } from '../services/password';
 import AuthLayout from '../components/AuthLayout.jsx';
 
@@ -144,19 +144,17 @@ function RecuperarContrasena() {
 
       <form className="auth__form" onSubmit={handleSubmit}>
 
-        <Input
+        <PasswordInput
           label="Nueva contraseña"
           id="password"
-          type="password"
           value={password}
           onChange={(e) => setPassword(e.target.value)}
           required
         />
 
-        <Input
+        <PasswordInput
           label="Repetí la contraseña"
           id="confirmacion"
-          type="password"
           value={confirmacion}
           onChange={(e) => setConfirmacion(e.target.value)}
           required
