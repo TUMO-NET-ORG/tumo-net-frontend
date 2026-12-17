@@ -2,13 +2,6 @@
 // comunitario"). Se reemplazan por la API cuando se implementen CU08
 // (publicaciones) y CU09 (interactuar con el feed).
 
-export const DISCIPLINAS = {
-  programacion: { nombre: 'Programación', fondo: '#e7f0fa', texto: '#2f5f99' },
-  diseno: { nombre: 'Diseño', fondo: '#f3e6f3', texto: '#702572' },
-  animacion: { nombre: 'Animación', fondo: '#fde9e2', texto: '#a8371a' },
-  robotica: { nombre: 'Robótica', fondo: '#e0f4f6', texto: '#0b6f7a' },
-};
-
 export const COMUNICADO_DESTACADO = {
   titulo: 'Muestra de proyectos de fin de año',
   texto: 'El sábado 13/12 presentamos los proyectos de todos los talleres. ¡Prepará el tuyo!',

@@ -44,6 +44,7 @@ function App() {
           <Route element={<RutaProtegida />}>
             <Route path="/cambiar-contrasena" element={<CambiarContrasena />} />
             <Route path="/inicio" element={<Inicio />} />
+            <Route path="/inicio/grupos/:id" element={<Inicio />} />
 
             {/* Grupos: todos ven el listado y el detalle (los estudiantes, solo sus
                 grupos: lo filtra el backend). Crear y editar, solo los trabajadores. */}

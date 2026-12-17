@@ -6,6 +6,11 @@ export async function listarGrupos(params = {}) {
   return respuesta.data;
 }
 
+export async function listarMisGrupos() {
+  const respuesta = await api.get('/api/v1/grupos/mis-grupos');
+  return respuesta.data;
+}
+
 export async function obtenerGrupo(id) {
   const respuesta = await api.get(`/api/v1/grupos/${id}`);
   return respuesta.data;
