@@ -10,6 +10,11 @@ export async function listarPublicaciones(params = {}) {
   return respuesta.data;
 }
 
+export async function obtenerImagenPublicacion(url) {
+  const respuesta = await api.get(url, { responseType: 'blob' });
+  return respuesta;
+}
+
 export async function listarComentariosPublicacion(publicacionId) {
   const respuesta = await api.get(`/api/v1/publicaciones/${publicacionId}/comentarios`);
   return respuesta.data;
@@ -51,10 +56,11 @@ export async function borrarComentarioPermanentementePublicacion(publicacionId, 
   );
 }
 
-export async function crearPublicacion({ texto, enlaceUrl, disciplinaId, imagenes }) {
+export async function crearPublicacion({ texto, enlaceUrl, disciplinaId, imagenes, grupoId }) {
   const formData = new FormData();
   formData.append('texto', texto);
   formData.append('disciplina_id', String(disciplinaId));
+  if (grupoId) formData.append('grupo_id', String(grupoId));
   if (enlaceUrl) formData.append('enlace_url', enlaceUrl);
   for (const imagen of imagenes) formData.append('imagenes', imagen);
 

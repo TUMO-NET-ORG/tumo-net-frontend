@@ -1,11 +1,8 @@
 import { useEffect, useRef, useState } from 'react';
-import { useNavigate } from 'react-router-dom';
+import { NavLink, useNavigate, useParams } from 'react-router-dom';
 import { useAuth } from '../context/useAuth';
 import Icono from '../components/Icono.jsx';
-import {
-  COMUNICADO_DESTACADO,
-  DISCIPLINAS,
-} from '../data/feedEjemplo';
+import { COMUNICADO_DESTACADO } from '../data/feedEjemplo';
 import {
   crearPublicacion,
   borrarPermanentementePublicacion,
@@ -20,7 +17,9 @@ import {
   editarComentarioPublicacion,
   darDeBajaComentarioPublicacion,
   borrarComentarioPermanentementePublicacion,
+  obtenerImagenPublicacion,
 } from '../services/publicacionesService';
+import { listarMisGrupos } from '../services/gruposService';
 import { esAdministrador, esTrabajador } from '../data/roles';
 import { obtenerReaccion, REACCIONES } from '../data/reacciones';
 import { verificarTexto } from '../services/palabrasService.js';
@@ -35,7 +34,15 @@ const NOMBRES_ROL = {
   estudiante: 'Estudiante',
 };
 
-const FILTROS = [['todo', 'Todo'], ...Object.entries(DISCIPLINAS).map(([k, d]) => [k, d.nombre])];
+const COLORES_DISCIPLINA = {
+  programacion: { fondo: '#e7f0fa', texto: '#2f5f99' },
+  animacion: { fondo: '#fde9e2', texto: '#a8371a' },
+  robotica: { fondo: '#e0f4f6', texto: '#0b6f7a' },
+};
+
+function obtenerEstiloDisciplina(codigo) {
+  return COLORES_DISCIPLINA[codigo] || { fondo: '#ebebed', texto: '#62666d' };
+}
 
 function iniciales(nombre) {
   return nombre
@@ -58,13 +65,47 @@ function formatearFecha(fecha) {
   return new Date(fecha).toLocaleDateString('es-UY');
 }
 
-function Etiqueta({ disciplina }) {
-  const d = DISCIPLINAS[disciplina] || { nombre: disciplina, fondo: '#ebebed', texto: '#62666d' };
+function Etiqueta({ codigo, nombre }) {
+  const estilo = obtenerEstiloDisciplina(codigo);
   return (
-    <span className="feed__etiqueta" style={{ background: d.fondo, color: d.texto }}>
-      {d.nombre}
+    <span className="feed__etiqueta" style={{ background: estilo.fondo, color: estilo.texto }}>
+      {nombre}
     </span>
   );
+}
+
+function ImagenPublicacion({ url, alt, className, style }) {
+  const [imagenCargada, setImagenCargada] = useState({ url: null, src: '', error: false });
+
+  useEffect(() => {
+    let cancelado = false;
+    let urlTemporal;
+
+    obtenerImagenPublicacion(url)
+      .then(({ data }) => {
+        urlTemporal = URL.createObjectURL(data);
+        if (cancelado) {
+          URL.revokeObjectURL(urlTemporal);
+        } else {
+          setImagenCargada({ url, src: urlTemporal, error: false });
+        }
+      })
+      .catch(() => {
+        if (!cancelado) setImagenCargada({ url, src: '', error: true });
+      });
+
+    return () => {
+      cancelado = true;
+      if (urlTemporal) URL.revokeObjectURL(urlTemporal);
+    };
+  }, [url]);
+
+  const imagenActual = imagenCargada.url === url ? imagenCargada : null;
+  if (imagenActual?.error) {
+    return <span role="img" aria-label="Imagen no disponible">Imagen no disponible</span>;
+  }
+  if (!imagenActual?.src) return <span aria-live="polite">Cargando imagen…</span>;
+  return <img className={className} src={imagenActual.src} alt={alt} style={style} />;
 }
 
 function Comunicado({ className = '' }) {
@@ -96,6 +137,9 @@ function ComentarioFeed({
   const [editando, setEditando] = useState(false);
   const [textoEditado, setTextoEditado] = useState(comentario.texto);
   const [guardandoEdicion, setGuardandoEdicion] = useState(false);
+  const [confirmacionBorrado, setConfirmacionBorrado] = useState(false);
+  const [borrandoPermanentemente, setBorrandoPermanentemente] = useState(false);
+  const [errorBorrado, setErrorBorrado] = useState('');
   const menuRef = useRef(null);
   const selectorRef = useRef(null);
   const autor = `${comentario.autor_nombre} ${comentario.autor_apellido}`.trim();
@@ -169,11 +213,18 @@ function ComentarioFeed({
   }
 
   async function borrarComentarioPermanentemente() {
-    setError('');
+    if (borrandoPermanentemente) return;
+    setErrorBorrado('');
+    setBorrandoPermanentemente(true);
     try {
       await onBorrarPermanentemente(comentario.id);
+      setConfirmacionBorrado(false);
     } catch (errorEliminacion) {
-      setError(errorEliminacion.response?.data?.mensaje || 'No se pudo borrar el comentario');
+      setErrorBorrado(
+        errorEliminacion.response?.data?.mensaje || 'No se pudo borrar el comentario',
+      );
+    } finally {
+      setBorrandoPermanentemente(false);
     }
   }
 
@@ -244,7 +295,8 @@ function ComentarioFeed({
                       role="menuitem"
                       onClick={() => {
                         setMenuAbierto(false);
-                        borrarComentarioPermanentemente();
+                        setErrorBorrado('');
+                        setConfirmacionBorrado(true);
                       }}
                     >
                       Borrar permanentemente
@@ -344,6 +396,55 @@ function ComentarioFeed({
         )}
         {error && <p className="feed__comentario-error" role="alert">{error}</p>}
       </div>
+      {confirmacionBorrado && (
+        <div
+          className="publicacion__confirmacion-fondo"
+          role="presentation"
+          onMouseDown={(event) => {
+            if (event.target === event.currentTarget && !borrandoPermanentemente) {
+              setConfirmacionBorrado(false);
+              setErrorBorrado('');
+            }
+          }}
+        >
+          <section
+            className="publicacion__confirmacion"
+            role="alertdialog"
+            aria-modal="true"
+            aria-labelledby={`confirmar-comentario-titulo-${comentario.id}`}
+            aria-describedby={`confirmar-comentario-descripcion-${comentario.id}`}
+          >
+            <h2 id={`confirmar-comentario-titulo-${comentario.id}`}>
+              Borrar comentario permanentemente
+            </h2>
+            <p id={`confirmar-comentario-descripcion-${comentario.id}`}>
+              Esta acción es irreversible. El comentario se eliminará de forma definitiva.
+            </p>
+            {errorBorrado && <p className="publicacion__error" role="alert">{errorBorrado}</p>}
+            <div className="publicacion__confirmacion-acciones">
+              <button
+                type="button"
+                className="publicacion__cancelar"
+                disabled={borrandoPermanentemente}
+                onClick={() => {
+                  setConfirmacionBorrado(false);
+                  setErrorBorrado('');
+                }}
+              >
+                Cancelar
+              </button>
+              <button
+                type="button"
+                className="publicacion__confirmar publicacion__confirmar--peligro"
+                disabled={borrandoPermanentemente}
+                onClick={borrarComentarioPermanentemente}
+              >
+                {borrandoPermanentemente ? 'Eliminando…' : 'Borrar permanentemente'}
+              </button>
+            </div>
+          </section>
+        </div>
+      )}
     </li>
   );
 }
@@ -375,20 +476,41 @@ function Publicacion({
   const [errorComentarios, setErrorComentarios] = useState('');
   const [textoComentario, setTextoComentario] = useState('');
   const [guardandoComentario, setGuardandoComentario] = useState(false);
+  const [verificacionComentario, setVerificacionComentario] = useState({
+    texto: '',
+    palabras: [],
+  });
+  const comentarioBloqueado = verificacionComentario.palabras.length > 0
+    && verificacionComentario.texto === textoComentario.trim();
   const menuRef = useRef(null);
   const reaccionesRef = useRef(null);
   const esPropia = Number(publicacion.usuario_id) === Number(usuarioId);
-  const disciplina = DISCIPLINAS[publicacion.disciplina] || {
-    nombre: publicacion.disciplina_nombre || publicacion.disciplina,
-    texto: '#62666d',
-  };
-  const color = disciplina.texto;
+  const color = obtenerEstiloDisciplina(publicacion.disciplina).texto;
   const reaccionActiva = miReaccion ? obtenerReaccion(miReaccion) : null;
   const totalReacciones = Object.values(reacciones || {}).reduce(
     (total, cantidad) => total + Number(cantidad || 0),
     0,
   );
   const comentarios = publicacion.comentarios || 0;
+
+  useEffect(() => {
+    const texto = textoComentario.trim();
+    if (!texto) return undefined;
+
+    let cancelado = false;
+    const espera = setTimeout(async () => {
+      try {
+        const palabras = await verificarTexto(texto);
+        if (!cancelado) setVerificacionComentario({ texto, palabras });
+      } catch {
+        if (!cancelado) setVerificacionComentario({ texto, palabras: [] });
+      }
+    }, 500);
+    return () => {
+      cancelado = true;
+      clearTimeout(espera);
+    };
+  }, [textoComentario]);
 
   async function cargarComentarios() {
     if (comentariosCargados || cargandoComentarios) return;
@@ -420,7 +542,7 @@ function Publicacion({
   async function enviarComentario(event) {
     event.preventDefault();
     const texto = textoComentario.trim();
-    if (!texto || guardandoComentario) return;
+    if (!texto || guardandoComentario || comentarioBloqueado) return;
 
     setGuardandoComentario(true);
     setErrorComentarios('');
@@ -429,11 +551,19 @@ function Publicacion({
       setComentariosPublicacion((actuales) => [...actuales, datos.comentario]);
       setComentariosCargados(true);
       setTextoComentario('');
+      setVerificacionComentario({ texto: '', palabras: [] });
       onComentarioCreado(publicacion.id);
     } catch (error) {
-      setErrorComentarios(
-        error.response?.data?.mensaje || 'No se pudo guardar el comentario',
-      );
+      if (error.response?.data?.error === 'CONTENIDO_INAPROPIADO') {
+        setVerificacionComentario({
+          texto,
+          palabras: error.response.data.palabras || [],
+        });
+      } else {
+        setErrorComentarios(
+          error.response?.data?.mensaje || 'No se pudo guardar el comentario',
+        );
+      }
     } finally {
       setGuardandoComentario(false);
     }
@@ -472,6 +602,7 @@ function Publicacion({
   }
 
   async function quitarComentario(comentarioId, borrarPermanentemente = false) {
+    const comentario = comentariosPublicacion.find((item) => item.id === comentarioId);
     if (borrarPermanentemente) {
       await borrarComentarioPermanentementePublicacion(publicacion.id, comentarioId);
     } else {
@@ -480,7 +611,9 @@ function Publicacion({
     setComentariosPublicacion((actuales) => actuales.filter(
       (comentario) => comentario.id !== comentarioId,
     ));
-    onComentarioEliminado(publicacion.id);
+    if (Number(comentario?.activo) === 1) {
+      onComentarioEliminado(publicacion.id);
+    }
   }
 
   function eliminarComentario(comentarioId) {
@@ -532,7 +665,12 @@ function Publicacion({
           </div>
           <div>
             <p className="feed__nombre">
-              {publicacion.autor} <Etiqueta disciplina={publicacion.disciplina} />
+              {publicacion.autor}
+              {' '}
+              <Etiqueta
+                codigo={publicacion.disciplina}
+                nombre={publicacion.disciplina_nombre || publicacion.disciplina}
+              />
             </p>
             <p className="feed__hace">{publicacion.hace}</p>
           </div>
@@ -550,27 +688,53 @@ function Publicacion({
             </button>
             {menuAbierto && (
               <div className="feed__opciones-menu" role="menu">
-                {publicacion.eliminada && puedeEliminarPermanentemente ? (
-                  <button type="button" className="feed__opciones-eliminar" role="menuitem" onClick={() => {
-                    setMenuAbierto(false);
-                    onBorrarPermanentemente(publicacion);
-                  }}>Borrar permanentemente</button>
-                ) : esPropia ? (
-                  <>
-                    <button type="button" role="menuitem" onClick={() => {
-                      setMenuAbierto(false);
-                      onEditar(publicacion);
-                    }}>Editar publicación</button>
-                    <button type="button" className="feed__opciones-eliminar" role="menuitem" onClick={() => {
-                      setMenuAbierto(false);
-                      onSolicitarBaja(publicacion);
-                    }}>Eliminar publicación</button>
-                  </>
+                {publicacion.eliminada ? (
+                  puedeEliminarPermanentemente && (
+                    <button
+                      type="button"
+                      className="feed__opciones-eliminar"
+                      role="menuitem"
+                      onClick={() => {
+                        setMenuAbierto(false);
+                        onBorrarPermanentemente(publicacion);
+                      }}
+                    >
+                      Borrar permanentemente
+                    </button>
+                  )
                 ) : (
-                  <button type="button" role="menuitem" onClick={() => {
-                    setMenuAbierto(false);
-                    onDenunciar(publicacion);
-                  }}>Denunciar publicación</button>
+                  <>
+                    {esPropia ? (
+                      <>
+                        <button type="button" role="menuitem" onClick={() => {
+                          setMenuAbierto(false);
+                          onEditar(publicacion);
+                        }}>Editar publicación</button>
+                        <button type="button" className="feed__opciones-eliminar" role="menuitem" onClick={() => {
+                          setMenuAbierto(false);
+                          onSolicitarBaja(publicacion);
+                        }}>Eliminar publicación</button>
+                      </>
+                    ) : !puedeEliminarPermanentemente && (
+                      <button type="button" role="menuitem" onClick={() => {
+                        setMenuAbierto(false);
+                        onDenunciar(publicacion);
+                      }}>Denunciar publicación</button>
+                    )}
+                    {puedeEliminarPermanentemente && (
+                      <button
+                        type="button"
+                        className="feed__opciones-eliminar"
+                        role="menuitem"
+                        onClick={() => {
+                          setMenuAbierto(false);
+                          onBorrarPermanentemente(publicacion);
+                        }}
+                      >
+                        Borrar permanentemente
+                      </button>
+                    )}
+                  </>
                 )}
               </div>
             )}
@@ -606,9 +770,9 @@ function Publicacion({
               onClick={() => onAbrirImagen(imagen)}
               aria-label="Ampliar imagen"
             >
-              <img
+              <ImagenPublicacion
                 className="feed__imagen-real"
-                src={`${import.meta.env.VITE_API_URL}${imagen.url}`}
+                url={imagen.url}
                 alt="Imagen de la publicación"
               />
             </button>
@@ -715,19 +879,30 @@ function Publicacion({
           )}
           {comentariosCargados && (
             <form className="feed__comentario-form" onSubmit={enviarComentario}>
-              <textarea
-                className="feed__comentario-input"
-                aria-label="Escribí un comentario"
-                placeholder="Escribí un comentario…"
-                value={textoComentario}
-                onChange={(event) => setTextoComentario(event.target.value)}
-                maxLength={2000}
-                rows={2}
-              />
+              <div className="feed__comentario-campo">
+                <textarea
+                  className="feed__comentario-input"
+                  aria-label="Escribí un comentario"
+                  placeholder="Escribí un comentario…"
+                  value={textoComentario}
+                  onChange={(event) => {
+                    const texto = event.target.value;
+                    setTextoComentario(texto);
+                    if (!texto.trim()) setVerificacionComentario({ texto: '', palabras: [] });
+                  }}
+                  maxLength={2000}
+                  rows={2}
+                />
+                {comentarioBloqueado && (
+                  <p className="feed__comentario-ayuda">
+                    No se permiten palabras inapropiadas.
+                  </p>
+                )}
+              </div>
               <button
                 type="submit"
                 className="feed__comentario-enviar"
-                disabled={!textoComentario.trim() || guardandoComentario}
+                disabled={!textoComentario.trim() || guardandoComentario || comentarioBloqueado}
               >
                 {guardandoComentario ? 'Enviando…' : 'Comentar'}
               </button>
@@ -746,6 +921,7 @@ function Publicacion({
 function Inicio() {
   const { usuario, logout } = useAuth();
   const navigate = useNavigate();
+  const { id: grupoId } = useParams();
   const puedeVerPublicacionesDadasDeBaja = esAdministrador(usuario.rol);
   const [filtro, setFiltro] = useState('todo');
   const [reaccionesEnCurso, setReaccionesEnCurso] = useState({});
@@ -758,6 +934,7 @@ function Inicio() {
   const [textoPublicacion, setTextoPublicacion] = useState('');
   const [enlacePublicacion, setEnlacePublicacion] = useState('');
   const [disciplinaPublicacion, setDisciplinaPublicacion] = useState('');
+  const [errorDisciplinas, setErrorDisciplinas] = useState('');
   const [imagenesPublicacion, setImagenesPublicacion] = useState([]);
   const [imagenesExistentes, setImagenesExistentes] = useState([]);
   const [imagenesEliminar, setImagenesEliminar] = useState([]);
@@ -775,6 +952,10 @@ function Inicio() {
   const textoBloqueado = palabrasInapropiadas.length > 0
     && verificacion.texto === textoPublicacion.trim();
   const [publicacionesApi, setPublicacionesApi] = useState([]);
+  const [feedSolicitado, setFeedSolicitado] = useState(null);
+  const [misGrupos, setMisGrupos] = useState([]);
+  const [cargandoGrupos, setCargandoGrupos] = useState(true);
+  const [errorGrupos, setErrorGrupos] = useState('');
   const [cargandoPublicaciones, setCargandoPublicaciones] = useState(true);
   const [errorFeed, setErrorFeed] = useState('');
   const [revisionFeed, setRevisionFeed] = useState(0);
@@ -782,6 +963,35 @@ function Inicio() {
   const [zoomImagen, setZoomImagen] = useState(1);
   const distanciaPinza = useRef(0);
   const zoomInicialPinza = useRef(1);
+  const filtrosDisciplina = [
+    ['todo', 'Todo'],
+    ...disciplinasApi.map(({ codigo, nombre }) => [codigo, nombre]),
+  ];
+  const grupoSeleccionado = grupoId
+    ? misGrupos.find((grupo) => Number(grupo.id) === Number(grupoId))
+    : null;
+  const claveFeed = JSON.stringify([
+    grupoId || '',
+    filtro,
+    revisionFeed,
+    estadoPublicaciones,
+    puedeVerPublicacionesDadasDeBaja,
+  ]);
+
+  useEffect(() => {
+    let cancelado = false;
+    listarMisGrupos()
+      .then((datos) => {
+        if (!cancelado) setMisGrupos(datos.grupos);
+      })
+      .catch(() => {
+        if (!cancelado) setErrorGrupos('No se pudieron cargar tus grupos');
+      })
+      .finally(() => {
+        if (!cancelado) setCargandoGrupos(false);
+      });
+    return () => { cancelado = true; };
+  }, []);
 
   useEffect(() => {
     let cancelado = false;
@@ -790,21 +1000,34 @@ function Inicio() {
         if (!cancelado) setDisciplinasApi(datos.disciplinas);
       })
       .catch(() => {
-        if (!cancelado) setErrorPublicacion('No se pudieron cargar las disciplinas');
+        if (!cancelado) {
+          setErrorDisciplinas('No se pudieron cargar las disciplinas');
+          setErrorPublicacion('No se pudieron cargar las disciplinas');
+        }
       });
     return () => { cancelado = true; };
   }, []);
 
   useEffect(() => {
     let cancelado = false;
-    listarPublicaciones({
-      disciplina: filtro === 'todo' ? undefined : filtro,
-      limite: 50,
-      estado: puedeVerPublicacionesDadasDeBaja ? estadoPublicaciones : 'activas',
-    })
+    if (grupoId && cargandoGrupos) return () => { cancelado = true; };
+
+    Promise.resolve()
+      .then(() => {
+        if (grupoId && !grupoSeleccionado) {
+          throw new Error('No pertenecés a este grupo o ya no está disponible.');
+        }
+        return listarPublicaciones({
+          disciplina: filtro === 'todo' ? undefined : filtro,
+          limite: 50,
+          estado: puedeVerPublicacionesDadasDeBaja ? estadoPublicaciones : 'activas',
+          grupo_id: grupoId ? Number(grupoId) : undefined,
+        });
+      })
       .then((datos) => {
         if (!cancelado) {
           setErrorFeed('');
+          setFeedSolicitado(claveFeed);
           setPublicacionesApi(datos.publicaciones.map((publicacion) => ({
             id: publicacion.id,
             usuario_id: publicacion.usuario_id,
@@ -824,14 +1047,29 @@ function Inicio() {
           })));
         }
       })
-      .catch(() => {
-        if (!cancelado) setErrorFeed('No se pudieron cargar las publicaciones');
+      .catch((error) => {
+        if (!cancelado) {
+          setErrorFeed(error.message === 'No pertenecés a este grupo o ya no está disponible.'
+            ? error.message
+            : 'No se pudieron cargar las publicaciones');
+          setFeedSolicitado(claveFeed);
+          setPublicacionesApi([]);
+        }
       })
       .finally(() => {
         if (!cancelado) setCargandoPublicaciones(false);
       });
     return () => { cancelado = true; };
-  }, [filtro, revisionFeed, estadoPublicaciones, puedeVerPublicacionesDadasDeBaja]);
+  }, [
+    filtro,
+    revisionFeed,
+    estadoPublicaciones,
+    puedeVerPublicacionesDadasDeBaja,
+    grupoId,
+    grupoSeleccionado,
+    cargandoGrupos,
+    claveFeed,
+  ]);
 
   useEffect(() => {
     if (!aviso) return undefined;
@@ -1092,7 +1330,11 @@ function Inicio() {
           imagenesEliminar,
         });
       } else {
-        await crearPublicacion({ ...datosPublicacion, imagenes: imagenesPublicacion });
+        await crearPublicacion({
+          ...datosPublicacion,
+          imagenes: imagenesPublicacion,
+          grupoId: grupoId ? Number(grupoId) : undefined,
+        });
       }
       setTextoPublicacion('');
       setEnlacePublicacion('');
@@ -1185,11 +1427,41 @@ function Inicio() {
             </div>
           </section>
 
+          <section className="feed__panel feed__grupos" aria-label="Mis grupos">
+            <h2 className="feed__grupos-titulo">Mis grupos</h2>
+            {cargandoGrupos && <p className="feed__grupos-mensaje">Cargando grupos…</p>}
+            {errorGrupos && <p className="feed__grupos-mensaje" role="alert">{errorGrupos}</p>}
+            {!cargandoGrupos && !errorGrupos && misGrupos.length === 0 && (
+              <p className="feed__grupos-mensaje">Todavía no pertenecés a ningún grupo.</p>
+            )}
+            {misGrupos.length > 0 && (
+              <ul className="feed__grupo-lista">
+                {misGrupos.map((grupo) => (
+                  <li key={grupo.id}>
+                    <NavLink
+                      to={`/inicio/grupos/${grupo.id}`}
+                      className={({ isActive }) => (
+                        `feed__grupo-link ${isActive ? 'feed__grupo-link--activo' : ''}`
+                      )}
+                      aria-current={Number(grupo.id) === Number(grupoId) ? 'page' : undefined}
+                    >
+                      {grupo.nombre}
+                    </NavLink>
+                  </li>
+                ))}
+              </ul>
+            )}
+          </section>
+
           <nav className="feed__panel feed__nav-web" aria-label="Navegación principal">
-            <button type="button" className="feed__nav-item feed__nav-item--activo" aria-current="page">
+            <NavLink
+              to="/inicio"
+              className={`feed__nav-item ${grupoId ? '' : 'feed__nav-item--activo'}`}
+              aria-current={grupoId ? undefined : 'page'}
+            >
               <Icono nombre="inicio" relleno tamano={22} />
               Inicio
-            </button>
+            </NavLink>
             {esTrabajador(usuario.rol) && (
               <>
                 <button
@@ -1213,7 +1485,7 @@ function Inicio() {
             {/* Grupos: todos (los estudiantes ven los suyos) */}
             <button
               type="button"
-              className="feed__nav-item"
+              className={`feed__nav-item ${grupoId ? 'feed__nav-item--activo' : ''}`}
               onClick={() => navigate('/administracion/grupos')}
             >
               <Icono nombre="perfil" tamano={22} />
@@ -1266,7 +1538,7 @@ function Inicio() {
 
         <main className="feed__principal">
           <nav className="feed__filtros" aria-label="Filtrar por disciplina">
-            {FILTROS.map(([clave, nombre]) => (
+            {filtrosDisciplina.map(([clave, nombre]) => (
               <button
                 key={clave}
                 type="button"
@@ -1278,11 +1550,14 @@ function Inicio() {
               </button>
             ))}
           </nav>
+          {errorDisciplinas && <p className="feed__pie" role="alert">{errorDisciplinas}</p>}
 
           <div className="feed__contenido">
             <div className="feed__bienvenida">
               <p className="feed__saludo">
-                ¡Hola, <strong>{usuario.nombre}</strong>! Esto es lo nuevo en la comunidad.
+                {grupoSeleccionado
+                  ? <>Novedades de <strong>{grupoSeleccionado.nombre}</strong></>
+                  : <>¡Hola, <strong>{usuario.nombre}</strong>! Esto es lo nuevo en la comunidad.</>}
               </p>
               {puedeVerPublicacionesDadasDeBaja && (
                 <button
@@ -1303,15 +1578,19 @@ function Inicio() {
             </div>
 
             {/* En pantallas anchas el comunicado va en la columna derecha */}
-            {filtro === 'todo' && <Comunicado className="feed__comunicado--en-feed" />}
+            {!grupoId && filtro === 'todo' && <Comunicado className="feed__comunicado--en-feed" />}
 
-            {cargandoPublicaciones && <p className="feed__pie">Cargando publicaciones…</p>}
-            {!cargandoPublicaciones && errorFeed && <p className="feed__pie" role="alert">{errorFeed}</p>}
-            {!cargandoPublicaciones && !errorFeed && publicaciones.length === 0 && (
+            {(cargandoPublicaciones || feedSolicitado !== claveFeed) && (
+              <p className="feed__pie">Cargando publicaciones…</p>
+            )}
+            {feedSolicitado === claveFeed && errorFeed && (
+              <p className="feed__pie" role="alert">{errorFeed}</p>
+            )}
+            {feedSolicitado === claveFeed && !errorFeed && publicaciones.length === 0 && (
               <p className="feed__pie">Todavía no hay publicaciones en esta disciplina.</p>
             )}
 
-            {!cargandoPublicaciones && publicaciones.map((p) => (
+            {feedSolicitado === claveFeed && !errorFeed && publicaciones.map((p) => (
               <Publicacion
                 key={p.id}
                 publicacion={p}
@@ -1335,29 +1614,35 @@ function Inicio() {
 
         {/* Columna derecha (solo en pantallas anchas) */}
         <aside className="feed__extra" aria-label="Novedades">
-          <Comunicado />
+          {!grupoId && <Comunicado />}
 
-          <section className="feed__panel">
+          {!grupoId && <section className="feed__panel">
             <h2 className="feed__panel-titulo">Disciplinas</h2>
             <ul className="feed__disciplinas">
-              {Object.entries(DISCIPLINAS).map(([clave, d]) => (
-                <li key={clave}>
+              {disciplinasApi.map((disciplina) => (
+                <li key={disciplina.codigo}>
                   <button
                     type="button"
-                    className={`feed__disciplina ${filtro === clave ? 'feed__disciplina--activa' : ''}`}
-                    aria-pressed={filtro === clave}
-                    onClick={() => setFiltro(filtro === clave ? 'todo' : clave)}
+                    className={`feed__disciplina ${filtro === disciplina.codigo ? 'feed__disciplina--activa' : ''}`}
+                    aria-pressed={filtro === disciplina.codigo}
+                    onClick={() => setFiltro(
+                      filtro === disciplina.codigo ? 'todo' : disciplina.codigo,
+                    )}
                   >
-                    <span className="feed__punto" style={{ background: d.texto }} aria-hidden="true" />
-                    {d.nombre}
+                    <span
+                      className="feed__punto"
+                      style={{ background: obtenerEstiloDisciplina(disciplina.codigo).texto }}
+                      aria-hidden="true"
+                    />
+                    <span className="feed__disciplina-nombre">{disciplina.nombre}</span>
                     <span className="feed__cantidad">
-                      {publicacionesApi.filter((p) => p.disciplina === clave).length}
+                      {publicacionesApi.filter((p) => p.disciplina === disciplina.codigo).length}
                     </span>
                   </button>
                 </li>
               ))}
             </ul>
-          </section>
+          </section>}
         </aside>
       </div>
 
@@ -1392,9 +1677,9 @@ function Inicio() {
             onTouchMove={moverPinza}
             onTouchEnd={() => { distanciaPinza.current = 0; }}
           >
-            <img
+            <ImagenPublicacion
               className="imagen__ampliada"
-              src={`${import.meta.env.VITE_API_URL}${imagenAmpliada.url}`}
+              url={imagenAmpliada.url}
               alt="Imagen ampliada de la publicación"
               style={{ transform: `scale(${zoomImagen})` }}
             />
@@ -1427,7 +1712,7 @@ function Inicio() {
             </h2>
             <p id="confirmar-borrado-descripcion">
               {confirmacionBorrado.tipo === 'permanente'
-                ? 'Esta acción es irreversible. Se eliminarán la publicación y sus imágenes de forma definitiva.'
+                ? 'Esta acción es irreversible. Se eliminarán la publicación, sus comentarios, reacciones e imágenes de forma definitiva.'
                 : 'La publicación dejará de aparecer en el feed, pero se conservará en el historial administrativo.'}
             </p>
             {errorBorrado && <p className="publicacion__error" role="alert">{errorBorrado}</p>}
@@ -1445,7 +1730,7 @@ function Inicio() {
               </button>
               <button
                 type="button"
-                className="publicacion__confirmar"
+                className={`publicacion__confirmar ${confirmacionBorrado.tipo === 'permanente' ? 'publicacion__confirmar--peligro' : ''}`}
                 disabled={borrandoPublicacion}
                 onClick={confirmarBorradoPublicacion}
               >
@@ -1472,6 +1757,11 @@ function Inicio() {
               </button>
             </header>
             <form className="publicacion__formulario" onSubmit={publicar}>
+              {grupoSeleccionado && (
+                <p className="feed__grupo-privado">
+                  Esta publicación solo será visible para integrantes de {grupoSeleccionado.nombre}.
+                </p>
+              )}
               <label htmlFor="publicacion-texto">Texto *</label>
               <textarea
                 id="publicacion-texto"
@@ -1516,7 +1806,7 @@ function Inicio() {
                         key={imagen.id}
                         className={`publicacion__imagen-actual ${marcadaParaEliminar ? 'publicacion__imagen-actual--quitada' : ''}`}
                       >
-                        <img src={`${import.meta.env.VITE_API_URL}${imagen.url}`} alt="" />
+                        <ImagenPublicacion url={imagen.url} alt="" />
                         <button
                           type="button"
                           onClick={() => setImagenesEliminar((ids) => (

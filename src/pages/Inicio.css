@@ -241,6 +241,64 @@
   border-top: 1px solid var(--color-borde);
 }
 
+.feed__grupos {
+  padding: 8px 8px 4px;
+}
+
+.feed__grupos-titulo {
+  margin: 0 0 6px 8px;
+  color: var(--color-texto-suave);
+  font-size: 0.78rem;
+  font-weight: 700;
+  text-transform: uppercase;
+}
+
+.feed__grupos-mensaje {
+  margin: 8px;
+  color: var(--color-texto-suave);
+  font-size: 0.85rem;
+}
+
+.feed__grupo-lista {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.feed__grupo-link {
+  display: block;
+  overflow: hidden;
+  padding: 8px 10px;
+  border-radius: 9px;
+  color: var(--color-texto);
+  font-size: 0.9rem;
+  text-decoration: none;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.feed__grupo-link:hover {
+  background: var(--color-superficie);
+}
+
+.feed__grupo-link--activo {
+  background: #f3e6f3;
+  color: var(--color-primario);
+  font-weight: 700;
+}
+
+.feed__grupo-privado {
+  margin: 0;
+  padding: 10px 12px;
+  border-radius: 10px;
+  background: #f3e6f3;
+  color: var(--color-primario);
+  font-size: 0.9rem;
+}
+
 .feed__disciplinas {
   display: flex;
   flex-direction: column;
@@ -261,6 +319,7 @@
   background: none;
   color: var(--color-texto);
   font: inherit;
+  text-align: left;
   cursor: pointer;
 }
 
@@ -277,6 +336,12 @@
   width: 10px;
   height: 10px;
   border-radius: 50%;
+}
+
+.feed__disciplina-nombre {
+  flex: 1;
+  min-width: 0;
+  text-align: left;
 }
 
 .feed__cantidad {
@@ -756,6 +821,22 @@
   gap: 10px;
 }
 
+.feed__comentario-campo {
+  flex: 1;
+  min-width: 0;
+}
+
+.feed__comentario-campo .feed__comentario-input {
+  box-sizing: border-box;
+  width: 100%;
+}
+
+.feed__comentario-ayuda {
+  margin: 4px 0 0;
+  color: var(--color-texto-suave);
+  font-size: 0.75rem;
+}
+
 .feed__comentario-edicion {
   display: flex;
   flex-direction: column;
@@ -1123,6 +1204,10 @@
 .publicacion__confirmar {
   background: var(--color-primario);
   color: #fff;
+}
+
+.publicacion__confirmar--peligro {
+  background: var(--color-error);
 }
 
 .publicacion__confirmacion-acciones button:disabled {
