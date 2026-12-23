@@ -1,0 +1,559 @@
+/* Marco de las pantallas con sesión (MarcoApp).
+   Mobile-first (ver puntos de quiebre en estilo.css):
+   - base:   barra con hamburguesa, menú lateral como cajón y menú inferior.
+   - 768px:  barra completa (buscador, Publicar, avatar), sin menú inferior.
+   - 1024px: menú lateral fijo a la izquierda. */
+
+.marco {
+  min-height: 100vh;
+  padding-bottom: 92px; /* lugar para el menú inferior */
+  background: var(--color-pagina);
+}
+
+/* ---- Barra superior ---- */
+.marco__barra {
+  position: sticky;
+  top: 0;
+  z-index: 10;
+  background: var(--color-fondo);
+  border-bottom: 1px solid var(--color-borde);
+}
+
+.marco__barra-interior {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  max-width: 1200px;
+  margin: 0 auto;
+  padding: 8px 12px;
+  box-sizing: border-box;
+}
+
+.marco__logo {
+  margin-left: 4px;
+  color: var(--color-tinta);
+  font-family: var(--fuente-titulos);
+  font-size: 1.55rem;
+  font-weight: 900;
+  letter-spacing: -0.02em;
+  text-decoration: none;
+}
+
+.marco__logo span {
+  color: var(--color-primario);
+}
+
+.marco__acciones {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  margin-left: auto;
+}
+
+.marco__icono {
+  position: relative;
+  display: grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  padding: 0;
+  border: none;
+  border-radius: 50%;
+  background: transparent;
+  color: var(--color-tinta);
+  cursor: pointer;
+}
+
+.marco__icono:hover {
+  background: var(--color-superficie);
+}
+
+.marco__icono--notificacion::after {
+  content: '';
+  position: absolute;
+  top: 8px;
+  right: 9px;
+  width: 9px;
+  height: 9px;
+  border: 2px solid var(--color-fondo);
+  border-radius: 50%;
+  background: var(--color-primario);
+}
+
+/* Solo en pantallas anchas */
+.marco__busqueda,
+.marco__publicar,
+.marco__cuenta {
+  display: none;
+}
+
+.marco__busqueda {
+  flex: 1;
+  max-width: 460px;
+  align-items: center;
+  gap: 10px;
+  margin-left: 20px;
+  padding: 11px 16px;
+  border: none;
+  border-radius: var(--radio);
+  background: var(--color-superficie);
+  color: var(--color-texto-suave);
+  font: inherit;
+  font-size: 0.95rem;
+  text-align: left;
+  white-space: nowrap;
+  cursor: text;
+}
+
+.marco__busqueda span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.marco__busqueda svg {
+  flex: none;
+}
+
+.marco__busqueda:hover {
+  background: #eaeaea;
+}
+
+.marco__publicar {
+  align-items: center;
+  gap: 8px;
+  margin-right: 12px;
+  padding: 10px 18px;
+  border: none;
+  border-radius: var(--radio);
+  background: var(--color-primario);
+  color: #fff;
+  font: inherit;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.marco__publicar:hover {
+  background: var(--color-primario-hover);
+}
+
+.marco__cuenta {
+  margin-left: 8px;
+  padding: 0;
+  border: 2px solid transparent;
+  border-radius: 50%;
+  background: none;
+  cursor: pointer;
+}
+
+.marco__cuenta:hover,
+.marco__cuenta[aria-expanded='true'] {
+  border-color: var(--color-primario);
+}
+
+.marco__avatar {
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: 36px;
+  height: 36px;
+  border-radius: 50%;
+  background: var(--color-tinta);
+  color: #fff;
+  font-size: 0.9rem;
+  font-weight: 800;
+}
+
+.marco__avatar--grande {
+  width: 52px;
+  height: 52px;
+  font-size: 1.15rem;
+}
+
+/* ---- Cuerpo ---- */
+.marco__cuerpo {
+  max-width: 1200px;
+  margin: 0 auto;
+  padding: 16px 12px 32px;
+  box-sizing: border-box;
+}
+
+.marco__contenido {
+  min-width: 0;
+}
+
+/* ---- Menú lateral (cajón en pantallas chicas) ---- */
+.marco__velo {
+  position: fixed;
+  inset: 0;
+  z-index: 20;
+  background: rgba(20, 20, 20, 0.45);
+}
+
+.marco__lateral {
+  position: fixed;
+  top: 0;
+  bottom: 0;
+  left: 0;
+  z-index: 21;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  width: min(300px, 82vw);
+  padding: 16px 10px 24px;
+  box-sizing: border-box;
+  overflow-y: auto;
+  background: var(--color-fondo);
+  transform: translateX(-100%);
+  visibility: hidden;
+  transition: transform 0.22s ease, visibility 0s linear 0.22s;
+}
+
+.marco__lateral--abierto {
+  transform: none;
+  visibility: visible;
+  transition: transform 0.22s ease;
+  box-shadow: var(--sombra-flotante);
+}
+
+.marco__usuario {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 4px 6px 8px;
+}
+
+.marco__usuario-datos {
+  flex: 1;
+  min-width: 0;
+}
+
+.marco__usuario-nombre {
+  margin: 0;
+  overflow: hidden;
+  font-size: 1.1rem;
+  font-weight: 700;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.marco__usuario-rol {
+  margin: 2px 0 0;
+  color: var(--color-texto-suave);
+  font-size: 0.95rem;
+}
+
+.marco__nav {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.marco__nav-item {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  width: 100%;
+  padding: 11px 14px;
+  border: none;
+  border-radius: var(--radio);
+  background: none;
+  color: var(--color-texto);
+  font: inherit;
+  font-size: 1.02rem;
+  text-align: left;
+  text-decoration: none;
+  cursor: pointer;
+  box-sizing: border-box;
+}
+
+.marco__nav-item svg {
+  flex: none;
+}
+
+.marco__nav-item:hover {
+  background: var(--color-pagina);
+}
+
+.marco__nav-item--activo,
+.marco__nav-item--activo:hover {
+  background: var(--color-superficie);
+  font-weight: 800;
+}
+
+.marco__nav-item--salir {
+  color: var(--color-texto-suave);
+}
+
+.marco__nav-item:disabled {
+  opacity: 0.7;
+  cursor: default;
+}
+
+.marco__separador {
+  width: calc(100% - 28px);
+  margin: 8px 14px;
+  border: none;
+  border-top: 1px solid var(--color-borde);
+}
+
+/* ---- Menú inferior (celular) ---- */
+.marco__menu-inferior {
+  position: fixed;
+  right: 0;
+  bottom: 0;
+  left: 0;
+  z-index: 9;
+  display: flex;
+  align-items: center;
+  justify-content: space-around;
+  padding: 8px 4px calc(10px + env(safe-area-inset-bottom));
+  background: var(--color-fondo);
+  border-top: 1px solid var(--color-borde);
+}
+
+.marco__menu-item {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 2px;
+  min-width: 64px;
+  padding: 0;
+  border: none;
+  background: none;
+  color: var(--color-texto-suave);
+  font: inherit;
+  font-size: 0.75rem;
+  font-weight: 500;
+  text-decoration: none;
+  cursor: pointer;
+}
+
+.marco__menu-item--activo {
+  color: var(--color-primario);
+  font-weight: 700;
+}
+
+.marco__menu-publicar {
+  display: grid;
+  place-items: center;
+  width: 58px;
+  height: 58px;
+  margin-top: -30px;
+  border: 4px solid var(--color-fondo);
+  border-radius: 50%;
+  background: var(--color-primario);
+  color: #fff;
+  box-shadow: 0 6px 16px rgba(218, 33, 40, 0.35);
+  cursor: pointer;
+}
+
+.marco__menu-publicar:hover {
+  background: var(--color-primario-hover);
+}
+
+/* ---- Mi cuenta ---- */
+.marco__cuenta-fondo {
+  position: fixed;
+  inset: 0;
+  z-index: 30;
+  display: flex;
+  align-items: flex-end;
+  justify-content: center;
+  background: rgba(20, 20, 20, 0.45);
+}
+
+.marco__cuenta-hoja {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 4px;
+  width: 100%;
+  padding: 28px 24px calc(28px + env(safe-area-inset-bottom));
+  box-sizing: border-box;
+  border-radius: 24px 24px 0 0;
+  background: var(--color-fondo);
+}
+
+.marco__avatar--hoja {
+  width: 68px;
+  height: 68px;
+  margin-bottom: 8px;
+  font-size: 1.4rem;
+}
+
+.marco__cuenta-nombre {
+  margin: 0;
+  font-size: 1.15rem;
+  font-weight: 800;
+}
+
+.marco__cuenta-email {
+  margin: 0;
+  color: var(--color-texto-suave);
+  font-size: 0.92rem;
+  overflow-wrap: anywhere;
+}
+
+.marco__cuenta-rol {
+  margin: 10px 0 20px;
+  padding: 4px 12px;
+  border-radius: 999px;
+  background: var(--color-superficie);
+  font-size: 0.85rem;
+  font-weight: 700;
+}
+
+.marco__cuenta-salir {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  width: 100%;
+  padding: 13px;
+  border: none;
+  border-radius: var(--radio);
+  background: var(--color-primario);
+  color: #fff;
+  font: inherit;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.marco__cuenta-salir:hover {
+  background: var(--color-primario-hover);
+}
+
+.marco__cuenta-salir:disabled {
+  opacity: 0.7;
+}
+
+.marco__cuenta-cerrar {
+  margin-top: 6px;
+  padding: 10px;
+  border: none;
+  background: none;
+  color: var(--color-texto-suave);
+  font: inherit;
+  cursor: pointer;
+}
+
+/* ---- Aviso temporal ---- */
+.marco__aviso,
+.feed__aviso {
+  position: fixed;
+  left: 50%;
+  bottom: 100px;
+  z-index: 40;
+  margin: 0;
+  padding: 10px 18px;
+  border-radius: 999px;
+  background: var(--color-tinta);
+  color: #fff;
+  font-size: 0.9rem;
+  white-space: nowrap;
+  transform: translateX(-50%);
+}
+
+/* =========================================================
+   Tablet (≥768px): barra completa, sin menú inferior
+   ========================================================= */
+@media (min-width: 768px) {
+  .marco {
+    padding-bottom: 0;
+  }
+
+  .marco__barra-interior {
+    padding: 12px 24px;
+  }
+
+  .marco__busqueda,
+  .marco__publicar {
+    display: flex;
+  }
+
+  .marco__cuenta {
+    display: block;
+  }
+
+  .marco__solo-movil,
+  .marco__menu-inferior {
+    display: none;
+  }
+
+  .marco__cuerpo {
+    padding: 24px 24px 48px;
+  }
+
+  .marco__aviso,
+  .feed__aviso {
+    bottom: 32px;
+  }
+
+  /* Mi cuenta: menú desplegable bajo el avatar */
+  .marco__cuenta-fondo {
+    align-items: flex-start;
+    justify-content: flex-end;
+    padding: 72px max(24px, calc((100vw - 1200px) / 2 + 24px)) 0 0;
+    background: transparent;
+  }
+
+  .marco__cuenta-hoja {
+    width: 300px;
+    padding: 24px 20px 14px;
+    border: 1px solid var(--color-borde);
+    border-radius: 16px;
+    box-shadow: var(--sombra-flotante);
+  }
+}
+
+/* =========================================================
+   Web (≥1024px): menú lateral fijo
+   ========================================================= */
+@media (min-width: 1024px) {
+  .marco__hamburguesa,
+  .marco__cerrar-menu,
+  .marco__velo {
+    display: none;
+  }
+
+  .marco__logo {
+    margin-left: 0;
+  }
+
+  .marco__cuerpo {
+    display: grid;
+    grid-template-columns: 230px minmax(0, 1fr);
+    align-items: start;
+    gap: 32px;
+    padding: 28px 24px 48px;
+  }
+
+  .marco__lateral {
+    position: sticky;
+    top: 92px;
+    z-index: auto;
+    width: auto;
+    max-height: calc(100vh - 110px);
+    padding: 0;
+    background: transparent;
+    transform: none;
+    visibility: visible;
+    transition: none;
+    box-shadow: none;
+  }
+
+  .marco__usuario {
+    padding: 4px 14px 8px;
+  }
+}
+
+@media (max-width: 380px) {
+  .marco__logo {
+    font-size: 1.35rem;
+  }
+
+  .marco__icono {
+    width: 38px;
+    height: 38px;
+  }
+}
