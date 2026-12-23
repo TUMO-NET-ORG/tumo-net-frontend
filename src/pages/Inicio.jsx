@@ -1,7 +1,8 @@
 import { useEffect, useRef, useState } from 'react';
-import { NavLink, useNavigate, useParams } from 'react-router-dom';
+import { NavLink, useLocation, useNavigate, useParams } from 'react-router-dom';
 import { useAuth } from '../context/useAuth';
 import Icono from '../components/Icono.jsx';
+import MarcoApp from '../components/MarcoApp.jsx';
 import { COMUNICADO_DESTACADO } from '../data/feedEjemplo';
 import {
   crearPublicacion,
@@ -20,28 +21,15 @@ import {
   obtenerImagenPublicacion,
 } from '../services/publicacionesService';
 import { listarMisGrupos } from '../services/gruposService';
-import { esAdministrador, esTrabajador } from '../data/roles';
+import { esAdministrador } from '../data/roles';
 import { obtenerReaccion, REACCIONES } from '../data/reacciones';
 import { verificarTexto } from '../services/palabrasService.js';
 import './Inicio.css';
 
-const NOMBRES_ROL = {
-  superadmin: 'Superadmin',
-  administrador: 'Administrador',
-  staff: 'Staff',
-  tutor: 'Tutor',
-  lider_taller: 'Líder de taller',
-  estudiante: 'Estudiante',
-};
-
-const COLORES_DISCIPLINA = {
-  programacion: { fondo: '#e7f0fa', texto: '#2f5f99' },
-  animacion: { fondo: '#fde9e2', texto: '#a8371a' },
-  robotica: { fondo: '#e0f4f6', texto: '#0b6f7a' },
-};
-
-function obtenerEstiloDisciplina(codigo) {
-  return COLORES_DISCIPLINA[codigo] || { fondo: '#ebebed', texto: '#62666d' };
+// Clase que da el color de la disciplina (ver estilo.css). Las disciplinas
+// sin color propio quedan con el color base de TUMO.
+function claseDisciplina(codigo) {
+  return `disciplina--${codigo || 'otra'}`;
 }
 
 function iniciales(nombre) {
@@ -65,10 +53,14 @@ function formatearFecha(fecha) {
   return new Date(fecha).toLocaleDateString('es-UY');
 }
 
-function Etiqueta({ codigo, nombre }) {
-  const estilo = obtenerEstiloDisciplina(codigo);
+// Etiqueta de la disciplina con estilo de sticker; `inclinacion` alterna el giro
+// para que las etiquetas no queden todas iguales.
+function Etiqueta({ codigo, nombre, inclinacion = 0 }) {
   return (
-    <span className="feed__etiqueta" style={{ background: estilo.fondo, color: estilo.texto }}>
+    <span
+      className={`feed__etiqueta ${claseDisciplina(codigo)} ${inclinacion % 2 ? 'feed__etiqueta--derecha' : ''}`}
+      title={nombre}
+    >
       {nombre}
     </span>
   );
@@ -113,9 +105,10 @@ function Comunicado({ className = '' }) {
     <section className={`feed__comunicado ${className}`} aria-label="Comunicado destacado">
       <Icono nombre="megafono" />
       <div>
+        <p className="feed__comunicado-etiqueta">Comunicado</p>
         <p className="feed__comunicado-titulo">{COMUNICADO_DESTACADO.titulo}</p>
         <p className="feed__comunicado-texto">{COMUNICADO_DESTACADO.texto}</p>
-        <p className="feed__hace">{COMUNICADO_DESTACADO.autor}</p>
+        <p className="feed__comunicado-autor">{COMUNICADO_DESTACADO.autor}</p>
       </div>
     </section>
   );
@@ -485,7 +478,6 @@ function Publicacion({
   const menuRef = useRef(null);
   const reaccionesRef = useRef(null);
   const esPropia = Number(publicacion.usuario_id) === Number(usuarioId);
-  const color = obtenerEstiloDisciplina(publicacion.disciplina).texto;
   const reaccionActiva = miReaccion ? obtenerReaccion(miReaccion) : null;
   const totalReacciones = Object.values(reacciones || {}).reduce(
     (total, cantidad) => total + Number(cantidad || 0),
@@ -660,21 +652,22 @@ function Publicacion({
     <article className="feed__tarjeta">
       <header className="feed__autor">
         <div className="feed__autor-identidad">
-          <div className="feed__avatar" style={{ background: color }} aria-hidden="true">
+          <div
+            className={`feed__avatar ${claseDisciplina(publicacion.disciplina)}`}
+            aria-hidden="true"
+          >
             {iniciales(publicacion.autor)}
           </div>
-          <div>
-            <p className="feed__nombre">
-              {publicacion.autor}
-              {' '}
-              <Etiqueta
-                codigo={publicacion.disciplina}
-                nombre={publicacion.disciplina_nombre || publicacion.disciplina}
-              />
-            </p>
+          <div className="feed__autor-datos">
+            <p className="feed__nombre">{publicacion.autor}</p>
             <p className="feed__hace">{publicacion.hace}</p>
           </div>
         </div>
+        <Etiqueta
+          codigo={publicacion.disciplina}
+          nombre={publicacion.disciplina_nombre || publicacion.disciplina}
+          inclinacion={publicacion.id}
+        />
         {(!publicacion.eliminada || puedeEliminarPermanentemente) && (
           <div className="feed__opciones" ref={menuRef}>
             <button
@@ -919,16 +912,18 @@ function Publicacion({
 // barra superior completa; desde 1024px, tres columnas (ver Inicio.css).
 // Los datos son de ejemplo hasta implementar CU08 y CU09.
 function Inicio() {
-  const { usuario, logout } = useAuth();
+  const { usuario } = useAuth();
   const navigate = useNavigate();
+  const location = useLocation();
   const { id: grupoId } = useParams();
   const puedeVerPublicacionesDadasDeBaja = esAdministrador(usuario.rol);
   const [filtro, setFiltro] = useState('todo');
   const [reaccionesEnCurso, setReaccionesEnCurso] = useState({});
-  const [perfilAbierto, setPerfilAbierto] = useState(false);
   const [aviso, setAviso] = useState('');
-  const [saliendo, setSaliendo] = useState(false);
-  const [publicacionAbierta, setPublicacionAbierta] = useState(false);
+  // Desde otras pantallas, "Publicar" trae al inicio con el formulario abierto.
+  const [publicacionAbierta, setPublicacionAbierta] = useState(
+    () => Boolean(location.state?.publicar),
+  );
   const [publicacionEditando, setPublicacionEditando] = useState(null);
   const [disciplinasApi, setDisciplinasApi] = useState([]);
   const [textoPublicacion, setTextoPublicacion] = useState('');
@@ -1077,13 +1072,12 @@ function Inicio() {
     return () => clearTimeout(temporizador);
   }, [aviso]);
 
-  // El menú de la cuenta se cierra con Escape.
+  // Se limpia el pedido de abrir el formulario para que no se repita al recargar.
   useEffect(() => {
-    if (!perfilAbierto) return undefined;
-    const alPresionar = (e) => e.key === 'Escape' && setPerfilAbierto(false);
-    document.addEventListener('keydown', alPresionar);
-    return () => document.removeEventListener('keydown', alPresionar);
-  }, [perfilAbierto]);
+    if (location.state?.publicar) {
+      navigate(location.pathname, { replace: true, state: null });
+    }
+  }, [location.state, location.pathname, navigate]);
 
   useEffect(() => {
     if (!imagenAmpliada) return undefined;
@@ -1110,8 +1104,6 @@ function Inicio() {
   }, [confirmacionBorrado, borrandoPublicacion]);
 
   const publicaciones = publicacionesApi;
-
-  const proximamente = () => setAviso('Disponible en los próximos sprints');
 
   function registrarComentario(publicacionId) {
     setPublicacionesApi((actuales) => actuales.map((publicacion) => (
@@ -1151,15 +1143,6 @@ function Inicio() {
     } finally {
       setReaccionesEnCurso((actuales) => ({ ...actuales, [publicacionId]: false }));
     }
-  }
-
-  const nombreCompleto = `${usuario.nombre} ${usuario.apellido || ''}`.trim();
-  const rol = NOMBRES_ROL[usuario.rol] || usuario.rol;
-
-  async function handleLogout() {
-    setSaliendo(true);
-    await logout();
-    navigate('/login', { replace: true });
   }
 
   // CU04 (RF43): mientras se escribe, se revisa el texto contra la lista de palabras
@@ -1365,177 +1348,37 @@ function Inicio() {
     }
   }
 
+  const misGruposLateral = (
+    <section className="feed__grupos" aria-label="Mis grupos">
+      <h2 className="feed__grupos-titulo">Mis grupos</h2>
+      {cargandoGrupos && <p className="feed__grupos-mensaje">Cargando grupos…</p>}
+      {errorGrupos && <p className="feed__grupos-mensaje" role="alert">{errorGrupos}</p>}
+      {!cargandoGrupos && !errorGrupos && misGrupos.length === 0 && (
+        <p className="feed__grupos-mensaje">Todavía no pertenecés a ningún grupo.</p>
+      )}
+      {misGrupos.length > 0 && (
+        <ul className="feed__grupo-lista">
+          {misGrupos.map((grupo) => (
+            <li key={grupo.id}>
+              <NavLink
+                to={`/inicio/grupos/${grupo.id}`}
+                className={({ isActive }) => (
+                  `feed__grupo-link ${isActive ? 'feed__grupo-link--activo' : ''}`
+                )}
+                aria-current={Number(grupo.id) === Number(grupoId) ? 'page' : undefined}
+              >
+                {grupo.nombre}
+              </NavLink>
+            </li>
+          ))}
+        </ul>
+      )}
+    </section>
+  );
+
   return (
-    <div className="feed">
-      <header className="feed__barra">
-        <div className="feed__barra-interior">
-          <h1 className="feed__logo">
-            TUMO<span>NET</span>
-          </h1>
-
-          <button type="button" className="feed__busqueda" onClick={proximamente}>
-            <Icono nombre="buscar" tamano={20} />
-            <span>Buscar personas, proyectos o talleres…</span>
-          </button>
-
-          <div className="feed__iconos">
-            <button type="button" className="feed__publicar-web" onClick={abrirPublicacion}>
-              <Icono nombre="mas" tamano={20} />
-              Publicar
-            </button>
-            <button
-              type="button"
-              className="feed__icono feed__solo-movil"
-              aria-label="Buscar"
-              onClick={proximamente}
-            >
-              <Icono nombre="buscar" />
-            </button>
-            <button
-              type="button"
-              className="feed__icono feed__icono--notificacion"
-              aria-label="Notificaciones"
-              onClick={proximamente}
-            >
-              <Icono nombre="campana" />
-            </button>
-            <button
-              type="button"
-              className="feed__cuenta"
-              aria-label="Mi cuenta"
-              aria-expanded={perfilAbierto}
-              onClick={() => setPerfilAbierto((abierto) => !abierto)}
-            >
-              <span className="feed__avatar feed__avatar--chico" aria-hidden="true">
-                {iniciales(nombreCompleto)}
-              </span>
-            </button>
-          </div>
-        </div>
-      </header>
-
-      <div className="feed__cuerpo">
-        {/* Columna izquierda (solo en pantallas anchas) */}
-        <aside className="feed__lateral" aria-label="Mi cuenta y navegación">
-          <section className="feed__panel feed__usuario">
-            <div className="feed__avatar feed__avatar--mediano" aria-hidden="true">
-              {iniciales(nombreCompleto)}
-            </div>
-            <div>
-              <p className="feed__usuario-nombre">{nombreCompleto}</p>
-              <p className="feed__hace">{rol}</p>
-            </div>
-          </section>
-
-          <section className="feed__panel feed__grupos" aria-label="Mis grupos">
-            <h2 className="feed__grupos-titulo">Mis grupos</h2>
-            {cargandoGrupos && <p className="feed__grupos-mensaje">Cargando grupos…</p>}
-            {errorGrupos && <p className="feed__grupos-mensaje" role="alert">{errorGrupos}</p>}
-            {!cargandoGrupos && !errorGrupos && misGrupos.length === 0 && (
-              <p className="feed__grupos-mensaje">Todavía no pertenecés a ningún grupo.</p>
-            )}
-            {misGrupos.length > 0 && (
-              <ul className="feed__grupo-lista">
-                {misGrupos.map((grupo) => (
-                  <li key={grupo.id}>
-                    <NavLink
-                      to={`/inicio/grupos/${grupo.id}`}
-                      className={({ isActive }) => (
-                        `feed__grupo-link ${isActive ? 'feed__grupo-link--activo' : ''}`
-                      )}
-                      aria-current={Number(grupo.id) === Number(grupoId) ? 'page' : undefined}
-                    >
-                      {grupo.nombre}
-                    </NavLink>
-                  </li>
-                ))}
-              </ul>
-            )}
-          </section>
-
-          <nav className="feed__panel feed__nav-web" aria-label="Navegación principal">
-            <NavLink
-              to="/inicio"
-              className={`feed__nav-item ${grupoId ? '' : 'feed__nav-item--activo'}`}
-              aria-current={grupoId ? undefined : 'page'}
-            >
-              <Icono nombre="inicio" relleno tamano={22} />
-              Inicio
-            </NavLink>
-            {esTrabajador(usuario.rol) && (
-              <>
-                <button
-                  type="button"
-                  className="feed__nav-item"
-                  onClick={() => navigate('/administracion/usuarios')}
-                >
-                  <Icono nombre="perfil" tamano={22} />
-                  Usuarios
-                </button>
-                <button
-                  type="button"
-                  className="feed__nav-item"
-                  onClick={() => navigate('/administracion/usuarios/nuevo')}
-                >
-                  <Icono nombre="mas" tamano={22} />
-                  Crear usuario
-                </button>
-              </>
-            )}
-            {/* Grupos: todos (los estudiantes ven los suyos) */}
-            <button
-              type="button"
-              className={`feed__nav-item ${grupoId ? 'feed__nav-item--activo' : ''}`}
-              onClick={() => navigate('/administracion/grupos')}
-            >
-              <Icono nombre="perfil" tamano={22} />
-              Grupos
-            </button>
-            {esAdministrador(usuario.rol) && (
-              <button
-                type="button"
-                className="feed__nav-item"
-                onClick={() => navigate('/administracion/palabras')}
-              >
-                <Icono nombre="megafono" tamano={22} />
-                Palabras inapropiadas
-              </button>
-            )}
-            {esTrabajador(usuario.rol) && (
-              <button
-                type="button"
-                className="feed__nav-item"
-                onClick={() => navigate('/administracion/turnos')}
-              >
-                <Icono nombre="reloj" tamano={22} />
-                Turnos
-              </button>
-            )}
-            <button type="button" className="feed__nav-item" onClick={proximamente}>
-              <Icono nombre="buscar" tamano={22} />
-              Buscar
-            </button>
-            <button type="button" className="feed__nav-item" onClick={proximamente}>
-              <Icono nombre="campana" tamano={22} />
-              Comunicados
-            </button>
-            <button type="button" className="feed__nav-item" onClick={proximamente}>
-              <Icono nombre="perfil" tamano={22} />
-              Mi perfil
-            </button>
-            <hr className="feed__separador" />
-            <button
-              type="button"
-              className="feed__nav-item"
-              onClick={handleLogout}
-              disabled={saliendo}
-            >
-              <Icono nombre="salir" tamano={22} />
-              {saliendo ? 'Cerrando sesión…' : 'Cerrar sesión'}
-            </button>
-          </nav>
-        </aside>
-
+    <MarcoApp onPublicar={abrirPublicacion} lateralExtra={misGruposLateral}>
+      <div className="feed">
         <main className="feed__principal">
           <nav className="feed__filtros" aria-label="Filtrar por disciplina">
             {filtrosDisciplina.map(([clave, nombre]) => (
@@ -1630,8 +1473,7 @@ function Inicio() {
                     )}
                   >
                     <span
-                      className="feed__punto"
-                      style={{ background: obtenerEstiloDisciplina(disciplina.codigo).texto }}
+                      className={`feed__punto ${claseDisciplina(disciplina.codigo)}`}
                       aria-hidden="true"
                     />
                     <span className="feed__disciplina-nombre">{disciplina.nombre}</span>
@@ -1867,115 +1709,7 @@ function Inicio() {
         </p>
       )}
 
-      {/* Menú inferior (solo en el celular) */}
-      <nav className="feed__menu" aria-label="Navegación principal">
-        <button type="button" className="feed__menu-item feed__menu-item--activo" aria-current="page">
-          <Icono nombre="inicio" relleno />
-          Inicio
-        </button>
-        <button type="button" className="feed__menu-item" onClick={proximamente}>
-          <Icono nombre="buscar" />
-          Buscar
-        </button>
-        <button type="button" className="feed__publicar" aria-label="Nueva publicación" onClick={abrirPublicacion}>
-          <Icono nombre="mas" tamano={28} />
-        </button>
-        <button type="button" className="feed__menu-item" onClick={proximamente}>
-          <Icono nombre="campana" />
-          Comunicados
-        </button>
-        <button
-          type="button"
-          className="feed__menu-item"
-          onClick={() => setPerfilAbierto(true)}
-          aria-expanded={perfilAbierto}
-        >
-          <Icono nombre="perfil" />
-          Perfil
-        </button>
-      </nav>
-
-      {/* Mi cuenta: hoja inferior en el celular, menú desplegable en la web */}
-      {perfilAbierto && (
-        <div className="feed__fondo" onClick={() => setPerfilAbierto(false)}>
-          <section
-            className="feed__hoja"
-            role="dialog"
-            aria-modal="true"
-            aria-label="Mi cuenta"
-            onClick={(e) => e.stopPropagation()}
-          >
-            <div className="feed__avatar feed__avatar--grande" aria-hidden="true">
-              {iniciales(nombreCompleto)}
-            </div>
-            <p className="feed__hoja-nombre">{nombreCompleto}</p>
-            <p className="feed__hace">{usuario.email}</p>
-            <span className="feed__rol">{rol}</span>
-
-            {esTrabajador(usuario.rol) && (
-              <>
-                <button
-                  type="button"
-                  className="feed__salir"
-                  onClick={() => navigate('/administracion/usuarios')}
-                >
-                  <Icono nombre="perfil" tamano={20} />
-                  Usuarios
-                </button>
-                <button
-                  type="button"
-                  className="feed__salir"
-                  onClick={() => navigate('/administracion/usuarios/nuevo')}
-                >
-                  <Icono nombre="mas" tamano={20} />
-                  Crear usuario
-                </button>
-                <button
-                  type="button"
-                  className="feed__salir"
-                  onClick={() => navigate('/administracion/turnos')}
-                >
-                  <Icono nombre="reloj" tamano={20} />
-                  Turnos
-                </button>
-              </>
-            )}
-            {/* Grupos: todos (los estudiantes ven los suyos) */}
-            <button
-              type="button"
-              className="feed__salir"
-              onClick={() => navigate('/administracion/grupos')}
-            >
-              <Icono nombre="perfil" tamano={20} />
-              Grupos
-            </button>
-            {esAdministrador(usuario.rol) && (
-              <button
-                type="button"
-                className="feed__salir"
-                onClick={() => navigate('/administracion/palabras')}
-              >
-                <Icono nombre="megafono" tamano={20} />
-                Palabras inapropiadas
-              </button>
-            )}
-
-            <button
-              type="button"
-              className="feed__salir"
-              onClick={handleLogout}
-              disabled={saliendo}
-            >
-              <Icono nombre="salir" tamano={20} />
-              {saliendo ? 'Cerrando sesión…' : 'Cerrar sesión'}
-            </button>
-            <button type="button" className="feed__cerrar" onClick={() => setPerfilAbierto(false)}>
-              Volver al inicio
-            </button>
-          </section>
-        </div>
-      )}
-    </div>
+    </MarcoApp>
   );
 }
 
