@@ -59,7 +59,7 @@
 
 .administracion__exportar {
   padding: 12px 16px;
-  background: #f3e6f3;
+  background: var(--color-primario-suave);
   color: var(--color-primario);
   white-space: nowrap;
 }
@@ -104,6 +104,7 @@
 }
 
 .administracion__tabla-contenedor {
+  position: relative; /* recorta también lo posicionado (ej.: .sr-only) */
   overflow-x: auto;
   border: 1px solid var(--color-borde);
   border-radius: 16px;
@@ -140,7 +141,7 @@
 
 .administracion__editar {
   padding: 8px 12px;
-  background: #f3e6f3;
+  background: var(--color-primario-suave);
   color: var(--color-primario);
 }
 

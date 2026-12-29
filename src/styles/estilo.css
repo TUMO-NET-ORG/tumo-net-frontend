@@ -1,6 +1,6 @@
-/* =========================================================
+/*
    TUMO NET — Variables de marca (paleta oficial TUMO)
-   ========================================================= */
+   */
 
 :root {
   /* ---- Paleta TUMO (14 áreas de foco + color base) ---- */
@@ -21,24 +21,34 @@
   --tumo-arena:       #a3a27a; /* 5783 C */
 
   /* ---- Roles de la interfaz (usar ESTOS en los componentes) ---- */
-  --color-primario:        var(--tumo-violeta);  /* botones, links, foco */
-  --color-primario-hover:  var(--tumo-magenta);
+  --color-primario:        var(--tumo-rojo);     /* botones, links, foco */
+  --color-primario-hover:  var(--tumo-bordo);
+  --color-primario-suave:  #fdeceb;              /* fondos de chips y estados del primario */
   --color-acento:          var(--tumo-naranja);  /* detalles decorativos */
-  --color-texto:           var(--tumo-base);
-  --color-texto-suave:     #6b7078;
-  --color-fondo:           #ffffff;
-  --color-superficie:      #f5f5f6;              /* fondo de inputs */
-  --color-borde:           #dcdde0;
+  --color-tinta:           #141414;              /* negro de la marca: avatar, chip activo */
+  --color-texto:           #141414;
+  --color-texto-suave:     #6b6b6b;
+  --color-fondo:           #ffffff;              /* tarjetas, barra superior */
+  --color-pagina:          #f8f8f8;              /* fondo general de las pantallas */
+  --color-superficie:      #f1f1f1;              /* fondo de inputs, hover, ítem activo */
+  --color-borde:           #e6e6e6;
   --color-error:           var(--tumo-rojo);
   --color-exito:           #3d7a1f;              /* verde oscurecido para que el texto se lea */
 
-  /* ---- Tipografía (confirmar nombres en el manual de marca) ---- */
-  --fuente-titulos: 'Montserrat', system-ui, sans-serif;
-  --fuente-texto:   'Montserrat', system-ui, sans-serif;
+  /* Comunicados destacados */
+  --color-comunicado-fondo: #fdf3e1;
+  --color-comunicado-borde: #f5e3bf;
+  --color-comunicado-texto: #8a5300;
+
+  /* ---- Tipografía ---- */
+  --fuente-titulos: 'Figtree', system-ui, sans-serif;
+  --fuente-texto:   'Figtree', system-ui, sans-serif;
 
   /* ---- Medidas ---- */
   --radio: 12px;
+  --radio-tarjeta: 20px;
   --espacio: 16px;
+  --sombra-flotante: 0 12px 32px rgba(20, 20, 20, 0.14);
 }
 
 /* ---- Puntos de quiebre (diseño mobile-first) ----
@@ -46,13 +56,14 @@
    - base:   celular (una columna, menú inferior)
    - 768px:  tablet  → @media (min-width: 768px)
    - 1024px: web     → @media (min-width: 1024px)
-   - 1280px: web ancha (solo ajustes de anchos) */
+   - 1200px: web ancha (se suma la columna de novedades) */
 
 body {
   margin: 0;
-  background: var(--color-fondo);
+  background: var(--color-pagina);
   color: var(--color-texto);
   font-family: var(--fuente-texto);
+  -webkit-font-smoothing: antialiased;
 }
 
 /* Foco visible al navegar con teclado (no aparece al hacer clic) */
@@ -60,3 +71,38 @@ body {
   outline: 2px solid var(--color-primario);
   outline-offset: 2px;
 }
+
+/* Texto solo para lectores de pantalla */
+.sr-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  margin: -1px;
+  padding: 0;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+  clip-path: inset(50%);
+  border: 0;
+  white-space: nowrap;
+}
+
+/* ---- Colores por disciplina ----
+   Cada elemento con la clase `disciplina--<codigo>` recibe dos variables:
+   --disciplina (fondo) y --disciplina-texto (texto que se lee encima).
+   Las disciplinas sin color propio usan el color base de TUMO. */
+[class^='disciplina--'],
+[class*=' disciplina--'] {
+  --disciplina: var(--tumo-base);
+  --disciplina-texto: #ffffff;
+}
+
+.disciplina--animacion              { --disciplina: var(--tumo-naranja);     --disciplina-texto: var(--color-tinta); }
+.disciplina--cine                   { --disciplina: var(--tumo-naranja-osc); --disciplina-texto: var(--color-tinta); }
+.disciplina--desarrollo_videojuegos { --disciplina: var(--tumo-verde);       --disciplina-texto: var(--color-tinta); }
+.disciplina--ia_generativa          { --disciplina: var(--tumo-turquesa);    --disciplina-texto: var(--color-tinta); }
+.disciplina--modelado_3d            { --disciplina: var(--tumo-oliva);       --disciplina-texto: #ffffff; }
+.disciplina--musica                 { --disciplina: var(--tumo-violeta);     --disciplina-texto: #ffffff; }
+.disciplina--programacion           { --disciplina: var(--tumo-arena);       --disciplina-texto: var(--color-tinta); }
+/* Disciplinas retiradas del catálogo: se siguen viendo en publicaciones viejas */
+.disciplina--diseno                 { --disciplina: var(--tumo-lila);        --disciplina-texto: var(--color-tinta); }
+.disciplina--robotica               { --disciplina: var(--tumo-azul);        --disciplina-texto: var(--color-tinta); }
