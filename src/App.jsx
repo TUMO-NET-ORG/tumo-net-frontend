@@ -24,6 +24,7 @@ import GestionarPalabra from './pages/GestionarPalabra.jsx';
 import AdministrarTurnos from './pages/AdministrarTurnos.jsx';
 import EditarTurno from './pages/EditarTurno.jsx';
 import DetalleGrupo from './pages/DetalleGrupo.jsx';
+import MisGrupos from './pages/MisGrupos.jsx';
 
 function App() {
   return (
@@ -50,6 +51,8 @@ function App() {
                 grupos: lo filtra el backend). Crear y editar, solo los trabajadores. */}
             <Route path="/administracion/grupos" element={<AdministrarGrupos />} />
             <Route path="/administracion/grupos/:id" element={<DetalleGrupo />} />
+            {/* Mis grupos: donde el usuario es responsable o integrante (sección de los trabajadores) */}
+            <Route path="/mis-grupos" element={<MisGrupos />} />
 
             <Route element={<RutaGestionGrupos />}>
               <Route path="/administracion/grupos/nuevo" element={<GestionarGrupo />} />

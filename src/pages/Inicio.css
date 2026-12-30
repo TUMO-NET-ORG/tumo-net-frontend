@@ -83,6 +83,20 @@
   color: var(--color-texto);
 }
 
+/* Admin o superadmin viendo un grupo del que no es integrante */
+.feed__modo-moderacion {
+  display: inline-block;
+  margin-left: 8px;
+  padding: 2px 10px;
+  border-radius: 999px;
+  background: var(--color-primario-suave);
+  color: var(--color-primario);
+  font-size: 0.8rem;
+  font-weight: 700;
+  vertical-align: middle;
+  white-space: nowrap;
+}
+
 .feed__estado-cabecera {
   flex: none;
   padding: 9px 18px;
@@ -507,6 +521,19 @@
 
 .feed__accion:hover {
   background: var(--color-superficie);
+}
+
+.feed__accion--solo-lectura,
+.feed__accion--solo-lectura:hover {
+  background: none;
+  color: var(--color-texto-suave);
+  cursor: default;
+}
+
+.feed__reaccion-solo-lectura {
+  margin: 4px 0 0;
+  color: var(--color-texto-suave);
+  font-size: 0.85rem;
 }
 
 .feed__accion--activa,

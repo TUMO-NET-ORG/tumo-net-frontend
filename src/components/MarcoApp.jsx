@@ -37,7 +37,15 @@ function seccionesPara(rol) {
       ruta: '/administracion/grupos',
       texto: 'Grupos',
       icono: 'usuarios',
-      activa: (p) => p.startsWith('/administracion/grupos') || p.startsWith('/inicio/grupos'),
+      // Los estudiantes entran al feed de sus grupos desde acá; los trabajadores, desde Mis grupos.
+      activa: (p) => p.startsWith('/administracion/grupos') || (!esTrabajador(rol) && p.startsWith('/inicio/grupos')),
+    },
+    esTrabajador(rol) && {
+      clave: 'mis-grupos',
+      ruta: '/mis-grupos',
+      texto: 'Mis grupos',
+      icono: 'usuarios',
+      activa: (p) => p === '/mis-grupos',
     },
     esAdministrador(rol) && {
       clave: 'palabras',
