@@ -37,6 +37,24 @@ export async function borrarGrupo(id) {
   await api.delete(`/api/v1/grupos/${id}`);
 }
 
+export async function previsualizarImportacionGrupos(archivo, operacion = 'agregar') {
+  const formulario = new FormData();
+  formulario.append('archivo', archivo);
+  const respuesta = await api.post('/api/v1/grupos/importar/previsualizar', formulario, {
+    params: { operacion },
+  });
+  return respuesta.data.preview;
+}
+
+export async function importarGrupos(archivo, operacion = 'agregar') {
+  const formulario = new FormData();
+  formulario.append('archivo', archivo);
+  const respuesta = await api.post('/api/v1/grupos/importar', formulario, {
+    params: { operacion },
+  });
+  return respuesta.data.importacion;
+}
+
 // CU18: en los grupos de turno solo se cambian los responsables.
 export async function editarResponsablesGrupo(id, responsables) {
   const respuesta = await api.put(`/api/v1/grupos/${id}/responsables`, { responsables });

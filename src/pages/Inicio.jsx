@@ -11,6 +11,8 @@ import {
   editarPublicacion,
   listarDisciplinasPublicacion,
   listarComentariosPublicacion,
+  listarReaccionesPublicacion,
+  listarReaccionesComentarioPublicacion,
   listarPublicaciones,
   crearComentarioPublicacion,
   reaccionarPublicacion,
@@ -114,8 +116,101 @@ function Comunicado({ className = '' }) {
   );
 }
 
+function ReaccionesUsuarios({ cantidad, cargarReacciones }) {
+  const [abierto, setAbierto] = useState(false);
+  const [cargando, setCargando] = useState(false);
+  const [error, setError] = useState('');
+  const [reacciones, setReacciones] = useState([]);
+  const contenedorRef = useRef(null);
+
+  useEffect(() => {
+    if (!abierto) return undefined;
+    const alHacerClickAfuera = (event) => {
+      if (!contenedorRef.current?.contains(event.target)) setAbierto(false);
+    };
+    const alPresionarEscape = (event) => {
+      if (event.key === 'Escape') setAbierto(false);
+    };
+    document.addEventListener('pointerdown', alHacerClickAfuera);
+    document.addEventListener('keydown', alPresionarEscape);
+    return () => {
+      document.removeEventListener('pointerdown', alHacerClickAfuera);
+      document.removeEventListener('keydown', alPresionarEscape);
+    };
+  }, [abierto]);
+
+  async function alternarLista() {
+    if (abierto) {
+      setAbierto(false);
+      return;
+    }
+    setAbierto(true);
+    setCargando(true);
+    setError('');
+    try {
+      const datos = await cargarReacciones();
+      setReacciones(datos.reacciones);
+    } catch (errorCarga) {
+      setError(errorCarga.response?.data?.mensaje || 'No se pudieron cargar las reacciones');
+    } finally {
+      setCargando(false);
+    }
+  }
+
+  return (
+    <div className="feed__reacciones-usuarios" ref={contenedorRef}>
+      <button
+        type="button"
+        className="feed__reaccion-total"
+        aria-label={`Ver ${cantidad} ${cantidad === 1 ? 'reacción' : 'reacciones'}`}
+        aria-expanded={abierto}
+        onClick={alternarLista}
+      >
+        {cantidad}
+      </button>
+      {abierto && (
+        <section className="feed__reacciones-panel" role="dialog" aria-label="Reacciones">
+          <header className="feed__reacciones-panel-cabecera">
+            <h3>Reacciones</h3>
+            <button
+              type="button"
+              className="feed__reacciones-cerrar"
+              aria-label="Cerrar lista de reacciones"
+              onClick={() => setAbierto(false)}
+            >
+              ×
+            </button>
+          </header>
+          {cargando && <p className="feed__reacciones-mensaje">Cargando reacciones…</p>}
+          {error && <p className="feed__reacciones-mensaje" role="alert">{error}</p>}
+          {!cargando && !error && reacciones.length === 0 && (
+            <p className="feed__reacciones-mensaje">Ya no hay reacciones.</p>
+          )}
+          {!cargando && !error && reacciones.length > 0 && (
+            <ul className="feed__reacciones-lista">
+              {reacciones.map((reaccion, indice) => {
+                const detalle = obtenerReaccion(reaccion.tipo);
+                return (
+                  <li className="feed__reacciones-persona" key={`${reaccion.tipo}-${indice}`}>
+                    <span>{`${reaccion.nombre} ${reaccion.apellido}`.trim()}</span>
+                    <span className="feed__reacciones-tipo">
+                      <img src={detalle.imagen} alt="" />
+                      {detalle.nombre}
+                    </span>
+                  </li>
+                );
+              })}
+            </ul>
+          )}
+        </section>
+      )}
+    </div>
+  );
+}
+
 function ComentarioFeed({
   comentario,
+  publicacionId,
   usuarioId,
   puedeEliminarPermanentemente,
   onReaccionar,
@@ -351,10 +446,15 @@ function ComentarioFeed({
                 alt=""
               />
               {reaccionActiva?.nombre || 'Reaccionar'}
-              {totalReacciones > 0 && (
-                <span className="feed__reaccion-total">{totalReacciones}</span>
-              )}
             </button>
+            {totalReacciones > 0 && (
+              <ReaccionesUsuarios
+                cantidad={totalReacciones}
+                cargarReacciones={() => (
+                  listarReaccionesComentarioPublicacion(publicacionId, comentario.id)
+                )}
+              />
+            )}
             {selectorAbierto && (
               <div className="feed__reaccion-selector" role="group" aria-label="Elegí una reacción">
                 {REACCIONES.map((reaccion) => (
@@ -789,10 +889,13 @@ function Publicacion({
                 alt=""
               />
               {reaccionActiva?.nombre || 'Recomendar'}
-              {totalReacciones > 0 && (
-                <span className="feed__reaccion-total">{totalReacciones}</span>
-              )}
             </button>
+            {totalReacciones > 0 && (
+              <ReaccionesUsuarios
+                cantidad={totalReacciones}
+                cargarReacciones={() => listarReaccionesPublicacion(publicacion.id)}
+              />
+            )}
             {selectorReaccionesAbierto && (
               <div className="feed__reaccion-selector" role="group" aria-label="Elegí una reacción">
                 {REACCIONES.map((reaccion) => (
@@ -848,6 +951,7 @@ function Publicacion({
                   <ComentarioFeed
                     comentario={comentario}
                     key={comentario.id}
+                    publicacionId={publicacion.id}
                     usuarioId={usuarioId}
                     puedeEliminarPermanentemente={puedeEliminarPermanentemente}
                     onReaccionar={manejarReaccionComentario}
