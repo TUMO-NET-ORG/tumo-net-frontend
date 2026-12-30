@@ -31,6 +31,8 @@
 .grupos__tabla th, .grupos__tabla td { padding: 14px; border-bottom: 1px solid var(--color-borde); text-align: left; }
 .grupos__nombre { display: flex; flex-direction: column; gap: 4px; padding: 0; border: none; background: transparent; color: var(--color-texto); font: inherit; text-align: left; cursor: pointer; }
 .grupos__nombre small { color: var(--color-primario); font-size: .8rem; }
+.grupos__nombre--enlace { text-decoration: none; }
+.grupos__nombre--enlace:hover strong { color: var(--color-primario); text-decoration: underline; }
 .grupos__detalle td { background: var(--color-superficie); }
 .grupos__detalle h3 { margin: 4px 0 6px; font-size: .95rem; }
 .grupos__detalle ul { display: flex; flex-wrap: wrap; gap: 8px; margin: 0 0 14px; padding: 0; list-style: none; }

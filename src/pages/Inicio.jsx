@@ -22,7 +22,7 @@ import {
   borrarComentarioPermanentementePublicacion,
   obtenerImagenPublicacion,
 } from '../services/publicacionesService';
-import { listarMisGrupos } from '../services/gruposService';
+import { listarMisGrupos, obtenerGrupo } from '../services/gruposService';
 import { esAdministrador } from '../data/roles';
 import { obtenerReaccion, REACCIONES } from '../data/reacciones';
 import { verificarTexto } from '../services/palabrasService.js';
@@ -213,6 +213,7 @@ function ComentarioFeed({
   publicacionId,
   usuarioId,
   puedeEliminarPermanentemente,
+  soloModeracion = false,
   onReaccionar,
   onEditar,
   onEliminar,
@@ -431,7 +432,13 @@ function ComentarioFeed({
         ) : (
           <p className="feed__comentario-texto">{comentario.texto}</p>
         )}
-        {!editando && comentarioActivo && (
+        {/* En modo moderación (admin que no integra el grupo) no se reacciona. */}
+        {!editando && comentarioActivo && soloModeracion && totalReacciones > 0 && (
+          <p className="feed__reaccion-solo-lectura">
+            {totalReacciones} {totalReacciones === 1 ? 'reacción' : 'reacciones'}
+          </p>
+        )}
+        {!editando && comentarioActivo && !soloModeracion && (
           <div className="feed__reaccion-contenedor feed__reaccion-comentario" ref={selectorRef}>
             <button
               type="button"
@@ -557,6 +564,7 @@ function Publicacion({
   onBorrarPermanentemente,
   onDenunciar,
   puedeEliminarPermanentemente,
+  soloModeracion = false,
 }) {
   const [menuAbierto, setMenuAbierto] = useState(false);
   const [selectorReaccionesAbierto, setSelectorReaccionesAbierto] = useState(false);
@@ -875,6 +883,16 @@ function Publicacion({
 
       {!publicacion.eliminada && (
         <footer className="feed__acciones">
+          {soloModeracion ? (
+            <span className="feed__accion feed__accion--solo-lectura">
+              <img
+                className="feed__reaccion-icono"
+                src={obtenerReaccion('recomendar').imagen}
+                alt=""
+              />
+              {totalReacciones} {totalReacciones === 1 ? 'reacción' : 'reacciones'}
+            </span>
+          ) : (
           <div className="feed__reaccion-contenedor" ref={reaccionesRef}>
             <button
               type="button"
@@ -927,6 +945,7 @@ function Publicacion({
               </div>
             )}
           </div>
+          )}
           <button
             type="button"
             className="feed__accion"
@@ -954,6 +973,7 @@ function Publicacion({
                     publicacionId={publicacion.id}
                     usuarioId={usuarioId}
                     puedeEliminarPermanentemente={puedeEliminarPermanentemente}
+                    soloModeracion={soloModeracion}
                     onReaccionar={manejarReaccionComentario}
                     onEditar={editarComentario}
                     onEliminar={eliminarComentario}
@@ -962,7 +982,9 @@ function Publicacion({
                 ))}
               </ul>
             ) : !errorComentarios && (
-              <p className="feed__pie">Todavía no hay comentarios. Sé el primero.</p>
+              <p className="feed__pie">
+                {soloModeracion ? 'Todavía no hay comentarios.' : 'Todavía no hay comentarios. Sé el primero.'}
+              </p>
             )
           )}
           {errorComentarios && !comentariosCargados && (
@@ -974,7 +996,7 @@ function Publicacion({
               Reintentar
             </button>
           )}
-          {comentariosCargados && (
+          {comentariosCargados && !soloModeracion && (
             <form className="feed__comentario-form" onSubmit={enviarComentario}>
               <div className="feed__comentario-campo">
                 <textarea
@@ -1066,9 +1088,19 @@ function Inicio() {
     ['todo', 'Todo'],
     ...disciplinasApi.map(({ codigo, nombre }) => [codigo, nombre]),
   ];
-  const grupoSeleccionado = grupoId
+  const grupoPropio = grupoId
     ? misGrupos.find((grupo) => Number(grupo.id) === Number(grupoId))
     : null;
+  // Admin y superadmin ven y moderan el feed de grupos de los que no son
+  // integrantes, pero ahí no publican, comentan ni reaccionan.
+  const modoModeracion = Boolean(grupoId)
+    && !cargandoGrupos
+    && !grupoPropio
+    && puedeVerPublicacionesDadasDeBaja;
+  const [grupoModerado, setGrupoModerado] = useState(null);
+  const grupoSeleccionado = grupoPropio
+    || (modoModeracion && Number(grupoModerado?.id) === Number(grupoId) ? grupoModerado : null);
+  const puedeVerGrupo = Boolean(grupoPropio) || modoModeracion;
   const claveFeed = JSON.stringify([
     grupoId || '',
     filtro,
@@ -1092,6 +1124,20 @@ function Inicio() {
     return () => { cancelado = true; };
   }, []);
 
+  // En modo moderación el grupo no está en "Mis grupos": se trae su nombre aparte.
+  useEffect(() => {
+    if (!modoModeracion) return undefined;
+    let cancelado = false;
+    obtenerGrupo(grupoId)
+      .then((datos) => {
+        if (!cancelado) setGrupoModerado(datos.grupo);
+      })
+      .catch(() => {
+        if (!cancelado) setGrupoModerado(null);
+      });
+    return () => { cancelado = true; };
+  }, [modoModeracion, grupoId]);
+
   useEffect(() => {
     let cancelado = false;
     listarDisciplinasPublicacion()
@@ -1113,7 +1159,7 @@ function Inicio() {
 
     Promise.resolve()
       .then(() => {
-        if (grupoId && !grupoSeleccionado) {
+        if (grupoId && !puedeVerGrupo) {
           throw new Error('No pertenecés a este grupo o ya no está disponible.');
         }
         return listarPublicaciones({
@@ -1148,9 +1194,13 @@ function Inicio() {
       })
       .catch((error) => {
         if (!cancelado) {
-          setErrorFeed(error.message === 'No pertenecés a este grupo o ya no está disponible.'
-            ? error.message
-            : 'No se pudieron cargar las publicaciones');
+          setErrorFeed(
+            error.message === 'No pertenecés a este grupo o ya no está disponible.'
+              ? error.message
+              : error.response?.data?.error === 'GRUPO_NO_ENCONTRADO'
+                ? 'El grupo no existe o ya no está disponible.'
+                : 'No se pudieron cargar las publicaciones',
+          );
           setFeedSolicitado(claveFeed);
           setPublicacionesApi([]);
         }
@@ -1165,7 +1215,7 @@ function Inicio() {
     estadoPublicaciones,
     puedeVerPublicacionesDadasDeBaja,
     grupoId,
-    grupoSeleccionado,
+    puedeVerGrupo,
     cargandoGrupos,
     claveFeed,
   ]);
@@ -1287,6 +1337,12 @@ function Inicio() {
     setImagenesEliminar([]);
     setVerificacion({ texto: '', palabras: [] });
     setPublicacionAbierta(true);
+  }
+
+  // En modo moderación no se publica en el grupo: Publicar lleva al feed general.
+  function publicarDesdeMarco() {
+    if (modoModeracion) navigate('/inicio');
+    abrirPublicacion();
   }
 
   function cerrarPublicacion() {
@@ -1481,7 +1537,7 @@ function Inicio() {
   );
 
   return (
-    <MarcoApp onPublicar={abrirPublicacion} lateralExtra={misGruposLateral}>
+    <MarcoApp onPublicar={publicarDesdeMarco} lateralExtra={misGruposLateral}>
       <div className="feed">
         <main className="feed__principal">
           <nav className="feed__filtros" aria-label="Filtrar por disciplina">
@@ -1504,7 +1560,17 @@ function Inicio() {
               <p className="feed__saludo">
                 {grupoSeleccionado
                   ? <>Novedades de <strong>{grupoSeleccionado.nombre}</strong></>
-                  : <>¡Hola, <strong>{usuario.nombre}</strong>! Esto es lo nuevo en la comunidad.</>}
+                  : modoModeracion
+                    ? <>Feed del grupo</>
+                    : <>¡Hola, <strong>{usuario.nombre}</strong>! Esto es lo nuevo en la comunidad.</>}
+                {modoModeracion && (
+                  <span
+                    className="feed__modo-moderacion"
+                    title="No integrás este grupo: podés ver y moderar, pero no publicar, comentar ni reaccionar."
+                  >
+                    Modo moderación
+                  </span>
+                )}
               </p>
               {puedeVerPublicacionesDadasDeBaja && (
                 <button
@@ -1554,6 +1620,7 @@ function Inicio() {
                 onBorrarPermanentemente={solicitarBorradoPermanente}
                 onDenunciar={denunciarPublicacion}
                 puedeEliminarPermanentemente={puedeVerPublicacionesDadasDeBaja}
+                soloModeracion={modoModeracion}
               />
             ))}
           </div>

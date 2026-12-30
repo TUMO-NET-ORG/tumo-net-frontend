@@ -4,13 +4,15 @@ import {
   borrarGrupo,
   importarGrupos,
   listarGrupos,
+  listarMisGrupos,
   obtenerGrupo,
   previsualizarImportacionGrupos,
 } from '../services/gruposService.js';
+
 import AdminLayout from '../components/AdminLayout.jsx';
 import ChipsFiltros from '../components/ChipsFiltros.jsx';
 import { useAuth } from '../context/useAuth';
-import { esTrabajador } from '../data/roles';
+import { esAdministrador, esTrabajador } from '../data/roles';
 import './AdministrarGrupos.css';
 
 const TIPOS = { turno: 'Turno', personalizado: 'Personalizado' };
@@ -77,6 +79,7 @@ function AdministrarGrupos() {
   const trabajador = esTrabajador(usuario?.rol);
   const puedeImportar = usuario?.rol === 'administrador' || usuario?.rol === 'superadmin';
   const archivoImportacionRef = useRef(null);
+  const administrador = esAdministrador(usuario?.rol);
   const [buscar, setBuscar] = useState('');
   const [buscarAplicada, setBuscarAplicada] = useState('');
   const [pagina, setPagina] = useState(1);
@@ -97,6 +100,22 @@ function AdministrarGrupos() {
   const [errorImportacion, setErrorImportacion] = useState('');
   const [avisoImportacion, setAvisoImportacion] = useState('');
   const [revision, setRevision] = useState(0);
+  // Ids de los grupos donde el usuario es responsable o integrante: solo en esos
+  // ve "Ver feed" (admin y superadmin lo ven en todos).
+  const [misGruposIds, setMisGruposIds] = useState(() => new Set());
+
+  useEffect(() => {
+    if (administrador || !trabajador) return undefined;
+    let cancelado = false;
+    listarMisGrupos()
+      .then((datos) => {
+        if (!cancelado) setMisGruposIds(new Set(datos.grupos.map((grupo) => Number(grupo.id))));
+      })
+      .catch(() => {
+        // Sin la lista no se muestra "Ver feed"; el resto del listado sigue andando.
+      });
+    return () => { cancelado = true; };
+  }, [administrador, trabajador]);
 
   // Busca mientras se escribe: espera a que se deje de tipear un momento
   // para no mandar un request por cada tecla.
@@ -427,28 +446,42 @@ function AdministrarGrupos() {
             <div className="grupos__tabla-contenedor">
               <table className="grupos__tabla">
                 <thead>
-                  <tr><th>Grupo</th><th>Descripción</th><th>Integrantes</th><th>Acciones</th></tr>
+                  <tr>
+                    <th>Grupo</th><th>Descripción</th><th>Integrantes</th>
+                    {trabajador && <th>Acciones</th>}
+                  </tr>
                 </thead>
                 <tbody>
                   {grupos.map((grupo) => (
                     <Fragment key={grupo.id}>
                       <tr>
                       <td data-label="Grupo">
-                        <button
-                          type="button"
-                          className="grupos__nombre"
-                          onClick={() => alternarDetalle(grupo.id)}
-                          aria-expanded={grupoExpandido === grupo.id}
-                        >
-                          <strong>
-                            {grupo.nombre}
-                            {grupo.tipo === 'turno' && <span className="grupos__tipo">Turno</span>}
-                          </strong>
-                          <small>{grupoExpandido === grupo.id ? 'Ocultar integrantes' : 'Ver integrantes'}</small>
-                        </button>
+                        {/* Los estudiantes van directo al feed del grupo tocando el nombre */}
+                        {trabajador ? (
+                          <button
+                            type="button"
+                            className="grupos__nombre"
+                            onClick={() => alternarDetalle(grupo.id)}
+                            aria-expanded={grupoExpandido === grupo.id}
+                          >
+                            <strong>
+                              {grupo.nombre}
+                              {grupo.tipo === 'turno' && <span className="grupos__tipo">Turno</span>}
+                            </strong>
+                            <small>{grupoExpandido === grupo.id ? 'Ocultar integrantes' : 'Ver integrantes'}</small>
+                          </button>
+                        ) : (
+                          <Link className="grupos__nombre grupos__nombre--enlace" to={`/inicio/grupos/${grupo.id}`}>
+                            <strong>
+                              {grupo.nombre}
+                              {grupo.tipo === 'turno' && <span className="grupos__tipo">Turno</span>}
+                            </strong>
+                          </Link>
+                        )}
                       </td>
                       <td data-label="Descripción">{grupo.descripcion || '—'}</td>
                       <td data-label="Integrantes">{grupo.cantidad_integrantes}</td>
+                      {trabajador && (
                       <td>
                         <div className="grupos__acciones">
                           <button
@@ -458,6 +491,17 @@ function AdministrarGrupos() {
                           >
                             Ver detalle
                           </button>
+                          {/* Admin y superadmin ven y moderan el feed de cualquier grupo;
+                              el resto, solo el de los grupos donde es responsable o integrante. */}
+                          {(administrador || misGruposIds.has(Number(grupo.id))) && (
+                            <button
+                              type="button"
+                              className="grupos__editar"
+                              onClick={() => navigate(`/inicio/grupos/${grupo.id}`)}
+                            >
+                              Ver feed
+                            </button>
+                          )}
                           {/* Editar y eliminar: admin y superadmin en todos; staff y tutor
                               solo donde son responsables (lo indica el backend). */}
                           {grupo.puedeGestionar && (
@@ -482,6 +526,7 @@ function AdministrarGrupos() {
                           )}
                         </div>
                       </td>
+                      )}
                       </tr>
                       {grupoExpandido === grupo.id && (
                         <tr className="grupos__detalle">
