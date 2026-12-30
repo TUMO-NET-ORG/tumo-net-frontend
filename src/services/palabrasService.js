@@ -27,6 +27,13 @@ export async function eliminarPalabra(id) {
   await api.delete(`${URL}/${id}`);
 }
 
+export async function importarPalabras(archivo) {
+  const formulario = new FormData();
+  formulario.append('archivo', archivo);
+  const respuesta = await api.post(`${URL}/importar`, formulario);
+  return respuesta.data.importacion;
+}
+
 // Cualquier usuario: devuelve las palabras inapropiadas que tiene el texto.
 export async function verificarTexto(texto) {
   const respuesta = await api.post(`${URL}/verificar`, { texto });

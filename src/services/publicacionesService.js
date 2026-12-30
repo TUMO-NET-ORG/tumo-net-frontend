@@ -20,6 +20,18 @@ export async function listarComentariosPublicacion(publicacionId) {
   return respuesta.data;
 }
 
+export async function listarReaccionesPublicacion(publicacionId) {
+  const respuesta = await api.get(`/api/v1/publicaciones/${publicacionId}/reacciones`);
+  return respuesta.data;
+}
+
+export async function listarReaccionesComentarioPublicacion(publicacionId, comentarioId) {
+  const respuesta = await api.get(
+    `/api/v1/publicaciones/${publicacionId}/comentarios/${comentarioId}/reacciones`,
+  );
+  return respuesta.data;
+}
+
 export async function crearComentarioPublicacion(publicacionId, texto) {
   const respuesta = await api.post(`/api/v1/publicaciones/${publicacionId}/comentarios`, { texto });
   return respuesta.data;

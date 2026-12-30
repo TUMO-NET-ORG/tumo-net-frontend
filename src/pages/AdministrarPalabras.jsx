@@ -1,12 +1,13 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
-import { eliminarPalabra, listarPalabras } from '../services/palabrasService.js';
+import { eliminarPalabra, importarPalabras, listarPalabras } from '../services/palabrasService.js';
 import AdminLayout from '../components/AdminLayout.jsx';
 import './AdministrarGrupos.css';
 
 // CU04: listado de palabras inapropiadas, con búsqueda, edición y eliminación.
 function AdministrarPalabras() {
   const navigate = useNavigate();
+  const archivoRef = useRef(null);
   const [buscar, setBuscar] = useState('');
   const [buscarAplicada, setBuscarAplicada] = useState('');
   const [pagina, setPagina] = useState(1);
@@ -16,6 +17,8 @@ function AdministrarPalabras() {
   const [error, setError] = useState('');
   const [aviso, setAviso] = useState('');
   const [borrando, setBorrando] = useState(null);
+  const [archivo, setArchivo] = useState(null);
+  const [importando, setImportando] = useState(false);
   const [palabraAEliminar, setPalabraAEliminar] = useState(null);
   const [revision, setRevision] = useState(0);
 
@@ -102,6 +105,43 @@ function AdministrarPalabras() {
     }
   }
 
+  async function cargarArchivo(event) {
+    event.preventDefault();
+    setError('');
+    setAviso('');
+    if (!archivo) {
+      setError('Seleccioná un archivo .xlsx para importar');
+      return;
+    }
+    if (!archivo.name.toLowerCase().endsWith('.xlsx')) {
+      setError('Solo se permiten archivos con extensión .xlsx');
+      return;
+    }
+
+    setImportando(true);
+    try {
+      const resultado = await importarPalabras(archivo);
+      setAviso(
+        `Carga completada: ${resultado.agregadas} agregadas, ${resultado.existentes} ya existentes`,
+      );
+      setArchivo(null);
+      if (archivoRef.current) archivoRef.current.value = '';
+      setPagina(1);
+      setBuscar('');
+      setBuscarAplicada('');
+      setRevision((actual) => actual + 1);
+    } catch (err) {
+      setError(
+        err.response?.data?.mensaje
+          || (err.response?.status === 403
+            ? 'No tenés permisos para importar palabras'
+            : 'No se pudo importar el archivo'),
+      );
+    } finally {
+      setImportando(false);
+    }
+  }
+
   return (
     <AdminLayout>
       <main className="grupos">
@@ -114,6 +154,31 @@ function AdministrarPalabras() {
             Agregar palabra
           </Link>
         </header>
+
+        <form className="grupos__filtros palabras__importar" onSubmit={cargarArchivo}>
+          <div className="palabras__selector">
+            <input
+              id="archivo-palabras"
+              ref={archivoRef}
+              type="file"
+              accept=".xlsx"
+              className="palabras__archivo-input"
+              onChange={(event) => setArchivo(event.target.files?.[0] || null)}
+            />
+            <label className="palabras__archivo-boton" htmlFor="archivo-palabras">
+              Seleccionar archivo
+            </label>
+            <span className="palabras__archivo-nombre">
+              {archivo?.name || 'Ningún archivo seleccionado'}
+            </span>
+          </div>
+          <button className="grupos__buscar palabras__importar-boton" type="submit" disabled={importando}>
+            {importando ? 'Importando…' : 'Importar archivo'}
+          </button>
+          <small className="palabras__nota">
+            Archivo .xlsx con una sola hoja, sin encabezado y una palabra por fila en la primera columna.
+          </small>
+        </form>
 
         <form className="grupos__filtros" onSubmit={buscarPalabras} role="search">
           <label>
