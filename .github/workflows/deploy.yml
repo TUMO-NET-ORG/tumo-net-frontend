@@ -1,25 +1,35 @@
-name: Deploy frontend a Azure App Service
+# Va en tumo-net-frontend como .github/workflows/deploy.yml
+name: Deploy frontend
 on:
   push:
-    branches: [develop]
+    branches: [main]
+  workflow_dispatch:
+
+permissions: {}
+concurrency: deploy
 
 jobs:
   deploy:
+    if: github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
-
-      - uses: actions/setup-node@v4
-        with:
-          node-version: 20
-
-      - run: npm ci
-      - run: npm run build
+      - name: Publicar en EC2 por SSH
         env:
-          VITE_API_URL: ${{ vars.VITE_API_URL }}
-
-      - uses: azure/webapps-deploy@v3
-        with:
-          app-name: tumo-net-frontend
-          publish-profile: ${{ secrets.AZURE_WEBAPP_PUBLISH_PROFILE }}
-          package: dist
+          KEY: ${{ secrets.EC2_SSH_KEY }}
+          HOST: ${{ secrets.EC2_HOST }}
+          KNOWN: ${{ secrets.EC2_KNOWN_HOSTS }}
+          REPO: ${{ github.repository }}
+        run: |
+          install -m 600 /dev/null key
+          printf '%s\n' "$KEY" > key
+          printf '%s\n' "$KNOWN" > known_hosts
+          ssh -i key -o UserKnownHostsFile=known_hosts "ubuntu@$HOST" "REPO='$REPO' bash -s" <<'REMOTE'
+          set -euo pipefail
+          [ -d ~/frontend ] || git clone "https://github.com/$REPO.git" ~/frontend
+          cd ~/frontend
+          git fetch origin main
+          git reset --hard origin/main
+          npm ci
+          VITE_API_URL= npm run build
+          sudo rsync -a --delete dist/ /var/www/tumonet/
+          REMOTE
